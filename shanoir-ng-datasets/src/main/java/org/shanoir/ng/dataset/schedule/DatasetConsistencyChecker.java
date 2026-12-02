@@ -101,11 +101,13 @@ public class DatasetConsistencyChecker {
             Integer inconsistentCount = 0;
 
             if (!datasetIdList.isEmpty()) {
-                List<Dataset> datasets = datasetRepository.findByIdsWithDatasetFiles(datasetIdList);
-                try {
-                    inconsistentCount = checkDatasets(datasets);
-                } catch (Exception e) {
-                    LOG.error(e.getMessage(), e);
+                for (List<Long> partition : ListUtils.partition(datasetIdList, PARTITION_SIZE)) {
+                    List<Dataset> datasets = datasetRepository.findByIdsWithDatasetFiles(partition);
+                    try {
+                        inconsistentCount = self.checkDatasetPartition(datasets);
+                    } catch (Exception e) {
+                        LOG.error(e.getMessage(), e);
+                    }
                 }
             }
 
@@ -125,8 +127,9 @@ public class DatasetConsistencyChecker {
     }
 
 
-    private Integer checkDatasets(List<Dataset> datasetsToCheck) throws IOException {
-        if (!datasetsToCheck.isEmpty()) {
+    @Transactional
+    protected Integer checkDatasetPartition(List<Dataset> partition) throws IOException {
+        if (!partition.isEmpty()) {
             File datasetsLogFile = new File(loggingFileName);
             if (datasetsLogFile.exists()) {
                 File parent = datasetsLogFile.getParentFile();
@@ -139,10 +142,14 @@ public class DatasetConsistencyChecker {
                     }
 
                     Integer inconsistentCount = 0;
-
-                    for (List<Dataset> partition : ListUtils.partition(datasetsToCheck, PARTITION_SIZE)) {
-                        inconsistentCount += self.checkDatasetPartition(partition, writer);
+                    for (Dataset dataset : partition) {
+                        Hibernate.initialize(dataset.getDatasetExpressions());
+                        checkDataset(dataset, writer);
+                        if (!dataset.isConsistent()) {
+                            inconsistentCount++;
+                        }
                     }
+                   datasetRepository.saveAll(partition);
                     return inconsistentCount;
                 } catch (Exception e) {
                     LOG.error(e.getMessage(), e);
@@ -154,20 +161,6 @@ public class DatasetConsistencyChecker {
             LOG.info("No new datasets found.");
         }
         return 0;
-    }
-
-    @Transactional
-    protected Integer checkDatasetPartition(List<Dataset> partition, CSVWriter writer) {
-        Integer inconsistentCount = 0;
-        for (Dataset dataset : partition) {
-            Hibernate.initialize(dataset.getDatasetExpressions());
-            checkDataset(dataset, writer);
-            if (!dataset.isConsistent()) {
-                inconsistentCount++;
-            }
-        }
-        datasetRepository.saveAll(partition);
-        return inconsistentCount;
     }
 
     private void checkDataset(Dataset dataset, CSVWriter writer) {
