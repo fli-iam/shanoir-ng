@@ -99,15 +99,19 @@ public class DatasetConsistencyChecker {
             long datasetsCount = datasetIdList.size();
             LOG.info("Datasets count: " + datasetsCount);
             Integer inconsistentCount = 0;
-
+            Integer partitionCount = 0;
             if (!datasetIdList.isEmpty()) {
-                for (List<Long> partition : ListUtils.partition(datasetIdList, PARTITION_SIZE)) {
+                List<List<Long>> partitionList = ListUtils.partition(datasetIdList, PARTITION_SIZE);
+
+                for (List<Long> partition : partitionList) {
                     List<Dataset> datasets = datasetRepository.findByIdsWithDatasetFiles(partition);
                     try {
                         inconsistentCount = self.checkDatasetPartition(datasets);
                     } catch (Exception e) {
                         LOG.error(e.getMessage(), e);
                     }
+                    LOG.info("Partition {} among {} check.", partitionCount, partitionList.size());
+                    LOG.info("Unconsistent dataset count: {}", inconsistentCount);
                 }
             }
 
@@ -149,7 +153,7 @@ public class DatasetConsistencyChecker {
                             inconsistentCount++;
                         }
                     }
-                   datasetRepository.saveAll(partition);
+                    datasetRepository.saveAll(partition);
                     return inconsistentCount;
                 } catch (Exception e) {
                     LOG.error(e.getMessage(), e);
