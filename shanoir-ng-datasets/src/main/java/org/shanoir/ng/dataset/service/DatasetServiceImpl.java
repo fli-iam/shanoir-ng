@@ -564,28 +564,26 @@ public class DatasetServiceImpl implements DatasetService {
     }
 
     /**
-     * Get study Id from dataset. If processed, recursively get it through processing inputs
+     * Get the study id of a dataset, read from the stored dataset: through its
+     * examination, its own study id, or the study of its processing.
      *
-     * @param dataset
-     * @return
+     * @param dataset the dataset, only its id is used
+     * @return the study id, or null if the stored dataset has none
+     * @throws EntityNotFoundException if no dataset is stored with this id
      */
     @Override
     public Long getStudyId(Dataset dataset) throws EntityNotFoundException {
-        if (dataset.getStudyId() != null) {
-            return dataset.getStudyId();
+        Long id = dataset.getId();
+        Dataset stored = repository.findByIdWithProcessingAncestorsAndExaminationAndMetadata(id)
+                .orElseThrow(() -> new EntityNotFoundException(Dataset.class, id));
+        if (stored.getStudyId() != null) {
+            return stored.getStudyId();
         }
-        if (dataset.getDatasetProcessing() != null) {
-            return repository.findByIdWithDatasetProcessing(dataset.getId()).orElseThrow(() -> new EntityNotFoundException(Dataset.class, dataset.getId())).getDatasetProcessing().getStudyId();
+        if (stored.getDatasetProcessing() != null) {
+            return stored.getDatasetProcessing().getStudyId();
         }
-        if (dataset.getDatasetAcquisition() != null && dataset.getDatasetAcquisition().getExamination() != null) {
-            return dataset.getDatasetAcquisition().getExamination().getStudyId();
-        }
-        try {
-            LOG.error(objectMapper.writeValueAsString(dataset));
-            return null;
-        } catch (JacksonException e) {
-            throw new RuntimeException(e);
-        }
+        LOG.error("No study found for dataset {}", id);
+        return null;
     }
 
     /**
