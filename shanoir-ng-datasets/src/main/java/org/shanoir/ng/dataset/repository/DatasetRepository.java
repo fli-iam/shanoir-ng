@@ -31,6 +31,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.PagingAndSortingRepository;
 import org.springframework.data.repository.query.Param;
@@ -395,12 +396,11 @@ public interface DatasetRepository extends PagingAndSortingRepository<Dataset, L
     @Query(value = "SELECT d.id FROM Dataset d")
     List<Long> findAllIds(Sort sort);
 
-    @Query(value = "SELECT d.id from Dataset d WHERE d.creation_date = CURDATE() - INTERVAL 1 DAY",
-            nativeQuery = true)
+    @NativeQuery(value = "SELECT d.id from dataset d WHERE d.creation_date >= CURDATE() - INTERVAL 1 DAY "
+            + "AND d.creation_date <  CURDATE()")
     List<Long> findNewIds();
 
-    @Query(value = "SELECT d.id from Dataset d WHERE d.is_consistent is null",
-            nativeQuery = true)
+    @NativeQuery(value = "SELECT d.id from dataset d WHERE d.is_consistent is null")
     List<Long> findNotCheckedIds();
 
     default Page<Dataset> findAllWithProcessingAncestorsAndExamination(Pageable pageable) {
