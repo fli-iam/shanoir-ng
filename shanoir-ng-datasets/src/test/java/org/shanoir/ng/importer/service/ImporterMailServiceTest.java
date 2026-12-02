@@ -39,15 +39,16 @@ import org.shanoir.ng.examination.repository.ExaminationRepository;
 import org.shanoir.ng.shared.configuration.RabbitMQConfiguration;
 import org.shanoir.ng.shared.email.EmailDatasetsCopied;
 import org.shanoir.ng.shared.email.EmailExtraDataAdded;
-import org.shanoir.ng.shared.model.Study;
 import org.shanoir.ng.shared.model.Subject;
 import org.shanoir.ng.shared.repository.StudyRepository;
 import org.shanoir.ng.study.rights.StudyUser;
 import org.shanoir.ng.study.rights.StudyUserRightsRepository;
+import org.shanoir.ng.utils.ModelsUtil;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class ImporterMailServiceTest {
@@ -69,7 +70,7 @@ public class ImporterMailServiceTest {
     private ExaminationRepository examinationRepository;
 
     @Spy
-    private ObjectMapper objectMapper = new ObjectMapper();
+    private ObjectMapper objectMapper = new JsonMapper();
 
     @InjectMocks
     private ImporterMailService importerMailService;
@@ -82,7 +83,7 @@ public class ImporterMailServiceTest {
         examination = new Examination();
         examination.setId(3L);
         examination.setExaminationDate(LocalDate.of(2026, 10, 22));
-        examination.setStudy(new Study(STUDY_ID, "StudyName", false));
+        examination.setStudy(ModelsUtil.createStudy(STUDY_ID, "StudyName"));
         examination.setSubject(new Subject(5L, "SubjectName"));
     }
 
