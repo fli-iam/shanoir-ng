@@ -14,13 +14,15 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 
 import { ImagesUrlUtil } from '../utils/images-url.util';
+import { InstanceTagComponent } from '../components/instance-tag/instance-tag.component';
 
 
 @Component({
     selector: 'header',
     templateUrl: 'header.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
-    styleUrls: ['header.component.css']
+    styleUrls: ['header.component.css'],
+    imports: [InstanceTagComponent]
 })
 
 export class HeaderComponent {

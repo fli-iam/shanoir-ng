@@ -5,3 +5,4 @@
 	-webkit-filter: drop-shadow(0px -3px 0px rgba(0,0,0,.9)); 
 	filter: drop-shadow(0px -3px 0px rgba(0,0,0,.9)); 
 }
+.header-component .instance { text-align: center; padding-top: 22px; }
