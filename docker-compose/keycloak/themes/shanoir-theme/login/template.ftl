@@ -34,7 +34,8 @@
             <div class="logo">
                 <#if realm.name == "shanoir-ng">
                     <img src="${properties.assets!}/images/shanoirLogoWhite.svg"/>
-
+                    <#-- name and color of the shanoir instance, filled in common.css by nginx -->
+                    <div class="instance"><span class="instance-frame"><span class="instance-name"></span></span></div>
                 </#if>
             </div>
             <div class="${properties.kcLoginClass!}">
