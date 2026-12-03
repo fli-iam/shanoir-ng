@@ -188,9 +188,9 @@ public class ProcessedDatasetImporterService {
         }
         for (Dataset input : job.getDatasetProcessing().getInputDatasets()) {
             Long studyId = datasetService.getStudyId(input);
-            if (studyId != null && !studyId.equals(job.getStudyId())) {
+            if (!job.getStudyId().equals(studyId)) {
                 event.setStatus(ShanoirEvent.ERROR);
-                event.setMessage("Study from input dataset [" + input.getId() + "] not the same as [" + studyId + "]");
+                event.setMessage("Input dataset [" + input.getId() + "] is not linked to study [" + job.getStudyId() + "]");
                 event.setProgress(-1f);
                 eventService.publishEvent(event);
                 return false;
