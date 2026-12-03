@@ -18,7 +18,11 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
     <div class="subtitle">
         To access
         <span>{{ studyName }}</span>
-        data you first have to create a Shanoir account
+        data you first have to create a Shanoir
+        @if (instanceName) {
+            <span>{{ instanceName }}</span>
+        }
+        account
     </div>
     <div class="rgpd">
         <div class="language">

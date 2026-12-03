@@ -21,6 +21,9 @@ import { environment } from '@env/environment';
 export const SHANOIR_DPO_EMAIL = environment.dpoMail;
 export const SHANOIR_CONTACT_EMAIL = environment.contactMail;
 
+// Name of the shanoir instance (SHANOIR_INSTANCE_NAME), empty when none was chosen
+export const SHANOIR_INSTANCE_NAME = environment.instanceName;
+
 // Base urls
 const url = window.location;
 export const BACKEND_API_URL = url.protocol + "//" + url.hostname + "/shanoir-ng";
