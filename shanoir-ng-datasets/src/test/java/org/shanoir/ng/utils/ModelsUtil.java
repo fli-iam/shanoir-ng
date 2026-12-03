@@ -99,6 +99,20 @@ public final class ModelsUtil {
     }
 
     /**
+     * Create a study.
+     *
+     * @param id   study id.
+     * @param name study name.
+     * @return study.
+     */
+    public static Study createStudy(Long id, String name) {
+        final Study study = new Study();
+        study.setId(id);
+        study.setName(name);
+        return study;
+    }
+
+    /**
      * Create an examination.
      *
      * @return examination.
