@@ -51,6 +51,8 @@ import org.shanoir.ng.study.model.StudyExtraDetails;
 import org.shanoir.ng.studycenter.StudyCenter;
 import org.shanoir.ng.subject.model.Subject;
 import org.shanoir.ng.subject.repository.SubjectRepository;
+import org.shanoir.ng.subject.service.SubjectNamePatterns;
+import org.shanoir.ng.subject.service.SubjectNameConfigs;
 import org.shanoir.ng.subject.service.SubjectService;
 import org.shanoir.ng.utils.KeycloakUtil;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -68,6 +70,7 @@ public class RelatedDatasetServiceImplTest {
 
     private static final Long TARGET_STUDY_ID = 10L;
     private static final Long CENTER_ID = 1L;
+    private static final Long OTHER_CENTER_ID = 2L;
 
     @Mock
     private StudyService studyService;
@@ -120,6 +123,9 @@ public class RelatedDatasetServiceImplTest {
             subject.setId(nextSubjectId.getAndIncrement());
             return subject;
         });
+        // by default, the user has rights on every center of the target study
+        given(subjectService.allowedCenterIndexes(any(Study.class))).willAnswer(invocation ->
+                SubjectNamePatterns.usesCenterIndex(targetStudy) ? SubjectNamePatterns.centerPrefixes(targetStudy) : List.of());
     }
 
     @AfterEach
@@ -129,7 +135,7 @@ public class RelatedDatasetServiceImplTest {
 
     @Test
     public void emptyNamesAreGeneratedWithSuccessiveIdentifiers() throws ShanoirException {
-        targetStudy.getExtraDetails().setSubjectNamePattern("^STUDY_[0-9]{3}$");
+        targetStudy.getExtraDetails().setSubjectNameConfig(SubjectNameConfigs.custom("STUDY", "_", 3));
         // "STUDY_x" and "STUDY_0005" can't come from this pattern and must not shift the numbering
         given(subjectRepository.findNamesByStudyIdAndNameStartingWith(TARGET_STUDY_ID, "STUDY_"))
                 .willReturn(List.of("STUDY_002", "STUDY_x", "STUDY_0005"));
@@ -143,7 +149,8 @@ public class RelatedDatasetServiceImplTest {
 
     @Test
     public void generatedNameUsesTheCenterIndexOfTheCopiedDatasets() throws ShanoirException {
-        targetStudy.getExtraDetails().setSubjectNamePattern("^STUDY_(01|02)_[0-9]{3}$");
+        targetStudy.getExtraDetails().setSubjectNameConfig(SubjectNameConfigs.customWithCenter("STUDY", "_", 3));
+        targetStudy.getStudyCenterList().add(studyCenter(OTHER_CENTER_ID, "01"));
         targetStudy.getStudyCenterList().add(studyCenter(CENTER_ID, "02"));
         givenSourceSubjects(1L);
 
@@ -153,13 +160,97 @@ public class RelatedDatasetServiceImplTest {
     }
 
     @Test
-    public void centerWithoutIndexInPatternIsRejected() throws ShanoirException {
-        targetStudy.getExtraDetails().setSubjectNamePattern("^STUDY_(01|02)_[0-9]{3}$");
+    public void centerWithoutIndexUsesTheOnlyIndexOfTheUser() throws ShanoirException {
+        // e.g. an imaging center only used for acquisitions, the subject being followed by the center "01"
+        targetStudy.getExtraDetails().setSubjectNameConfig(SubjectNameConfigs.customWithCenter("STUDY", "_", 3));
+        targetStudy.getStudyCenterList().add(studyCenter(OTHER_CENTER_ID, "01"));
+        targetStudy.getStudyCenterList().add(studyCenter(CENTER_ID, null));
+        givenSourceSubjects(1L);
+
+        relatedDatasetService.copyData(copyData(subjectCopy(1L, null)));
+
+        assertEquals(List.of("STUDY_01_001"), createdSubjectNames());
+    }
+
+    @Test
+    public void centerNewToTheTargetStudyIsAddedAndUsesTheOnlyIndexOfTheUser() throws ShanoirException {
+        targetStudy.getExtraDetails().setSubjectNameConfig(SubjectNameConfigs.customWithCenter("STUDY", "_", 3));
+        targetStudy.getStudyCenterList().add(studyCenter(OTHER_CENTER_ID, "01"));
+        given(centerRepository.findAllById(List.of(CENTER_ID))).willReturn(List.of(studyCenter(CENTER_ID, null).getCenter()));
+        givenSourceSubjects(1L);
+
+        relatedDatasetService.copyData(copyData(subjectCopy(1L, null)));
+
+        assertEquals(2, targetStudy.getStudyCenterList().size());
+        assertEquals(List.of("STUDY_01_001"), createdSubjectNames());
+    }
+
+    @Test
+    public void indexOfTheDatasetsCenterIsNotUsedWhenTheUserHasNoRightOnIt() throws ShanoirException {
+        targetStudy.getExtraDetails().setSubjectNameConfig(SubjectNameConfigs.customWithCenter("STUDY", "_", 3));
+        targetStudy.getStudyCenterList().add(studyCenter(OTHER_CENTER_ID, "01"));
+        targetStudy.getStudyCenterList().add(studyCenter(CENTER_ID, "02"));
+        // user restricted to the center "01"
+        given(subjectService.allowedCenterIndexes(any(Study.class))).willReturn(List.of("01"));
+        givenSourceSubjects(1L);
+
+        relatedDatasetService.copyData(copyData(subjectCopy(1L, null)));
+
+        assertEquals(List.of("STUDY_01_001"), createdSubjectNames());
+    }
+
+    @Test
+    public void centerWithoutIndexAndSeveralIndexesOfTheUserAsksForTheName() throws ShanoirException {
+        targetStudy.getExtraDetails().setSubjectNameConfig(SubjectNameConfigs.customWithCenter("STUDY", "_", 3));
+        targetStudy.getStudyCenterList().add(studyCenter(OTHER_CENTER_ID, "01"));
+        targetStudy.getStudyCenterList().add(studyCenter(3L, "02"));
         targetStudy.getStudyCenterList().add(studyCenter(CENTER_ID, null));
         givenSourceSubjects(1L);
 
         ShanoirException exception = assertThrows(ShanoirException.class,
                 () -> relatedDatasetService.copyData(copyData(subjectCopy(1L, null))));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY.value(), exception.getErrorCode());
+        assertTrue(exception.getMessage().contains("please enter the subject name"), exception.getMessage());
+        verify(subjectService, never()).create(any(Subject.class), Mockito.anyBoolean());
+        verifyCopyClosedInError(exception.getMessage());
+    }
+
+    @Test
+    public void centerNewToTheTargetStudyIsAddedWhenTheCenterIndexIsNotUsed() throws ShanoirException {
+        targetStudy.getExtraDetails().setSubjectNameConfig(SubjectNameConfigs.custom("STUDY", "_", 3));
+        targetStudy.getStudyCenterList().add(studyCenter(OTHER_CENTER_ID, null));
+        given(centerRepository.findAllById(List.of(CENTER_ID))).willReturn(List.of(studyCenter(CENTER_ID, null).getCenter()));
+        List<Integer> centerCountAtSubjectCreation = new ArrayList<>();
+        given(subjectService.create(any(Subject.class), eq(false))).willAnswer(invocation -> {
+            centerCountAtSubjectCreation.add(targetStudy.getStudyCenterList().size());
+            Subject subject = invocation.getArgument(0);
+            subject.setId(nextSubjectId.getAndIncrement());
+            return subject;
+        });
+        givenSourceSubjects(1L);
+
+        relatedDatasetService.copyData(copyData(subjectCopy(1L, null)));
+
+        // the centers are added before the subjects are created
+        assertEquals(List.of(2), centerCountAtSubjectCreation);
+        assertEquals(List.of("STUDY_001"), createdSubjectNames());
+        verify(eventService, never()).publishErrorEvent(any(), anyString());
+    }
+
+    @Test
+    public void unknownCenterIsRejectedWhenTheCenterIndexIsMandatory() throws ShanoirException {
+        // several centers copied, none given for the subject: its center index can't be chosen
+        targetStudy.getExtraDetails().setSubjectNameConfig(SubjectNameConfigs.customWithCenter("STUDY", "_", 3));
+        targetStudy.getStudyCenterList().add(studyCenter(CENTER_ID, "01"));
+        targetStudy.getStudyCenterList().add(studyCenter(OTHER_CENTER_ID, "02"));
+        givenSourceSubjects(1L);
+        CopyData.SubjectCopy subjectCopy = subjectCopy(1L, null);
+        subjectCopy.setCenterId(null);
+        CopyData copyData = copyData(subjectCopy);
+        copyData.setCenterIds(List.of(CENTER_ID, OTHER_CENTER_ID));
+
+        ShanoirException exception = assertThrows(ShanoirException.class, () -> relatedDatasetService.copyData(copyData));
 
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY.value(), exception.getErrorCode());
         verify(subjectService, never()).create(any(Subject.class), Mockito.anyBoolean());
@@ -168,7 +259,7 @@ public class RelatedDatasetServiceImplTest {
 
     @Test
     public void enteredNameIsKeptAsIs() throws ShanoirException {
-        targetStudy.getExtraDetails().setSubjectNamePattern("^STUDY_[0-9]{3}$");
+        targetStudy.getExtraDetails().setSubjectNameConfig(SubjectNameConfigs.custom("STUDY", "_", 3));
         givenSourceSubjects(1L);
 
         relatedDatasetService.copyData(copyData(subjectCopy(1L, "STUDY_042")));
@@ -178,7 +269,7 @@ public class RelatedDatasetServiceImplTest {
 
     @Test
     public void enteredNameRejectedBySubjectCreationClosesTheCopyInError() throws ShanoirException {
-        targetStudy.getExtraDetails().setSubjectNamePattern("^STUDY_[0-9]{3}$");
+        targetStudy.getExtraDetails().setSubjectNameConfig(SubjectNameConfigs.custom("STUDY", "_", 3));
         givenSourceSubjects(1L);
         // the pattern check itself is done by SubjectServiceImpl.create
         given(subjectService.create(any(Subject.class), eq(false))).willThrow(new ShanoirException(

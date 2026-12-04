@@ -201,4 +201,14 @@ public interface SubjectService {
     boolean existsSubjectWithNameInStudy(String name, Long studyId);
 
     boolean isSubjectNameExistForStudy(Long studyId, String subjectName);
+    /**
+     * The center indexes that the connected user may put in the common name of a new subject of the
+     * study: the indexes of the study's centers he has rights on, all of them for admins and for the
+     * members without center restriction.
+     *
+     * @param study the study, with its centers
+     * @return the distinct center indexes, empty when the study's subject names don't use them
+     */
+    List<String> allowedCenterIndexes(Study study);
+
 }

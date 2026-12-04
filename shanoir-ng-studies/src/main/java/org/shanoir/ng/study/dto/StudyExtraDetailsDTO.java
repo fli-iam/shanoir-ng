@@ -16,6 +16,7 @@ package org.shanoir.ng.study.dto;
 
 import org.shanoir.ng.study.model.InclusionRateUnit;
 import org.shanoir.ng.study.model.StudyExtraDetails;
+import org.shanoir.ng.study.model.SubjectNameConfig;
 
 /**
  * DTO for studyExtraDetails.
@@ -53,7 +54,10 @@ public class StudyExtraDetailsDTO {
     /** Scientific advisor ID. */
     private String scientificAdvisor;
 
-    /** Regex pattern the commonName of a new subject must respect if set. */
+    /** Configuration of the common name pattern of the new subjects, edited in the study form. */
+    private SubjectNameConfig subjectNameConfig;
+
+    /** Regex built from subjectNameConfig (see StudyMapper), read-only: the common name of a new subject must match it. */
     private String subjectNamePattern;
 
     public StudyExtraDetailsDTO(StudyExtraDetails extraDetails) {
@@ -69,7 +73,7 @@ public class StudyExtraDetailsDTO {
         this.sponsor = extraDetails.getSponsor();
         this.principalInvestigator = extraDetails.getPrincipalInvestigator();
         this.scientificAdvisor = extraDetails.getScientificAdvisor();
-        this.subjectNamePattern = extraDetails.getSubjectNamePattern();
+        this.subjectNameConfig = extraDetails.getSubjectNameConfig() != null ? extraDetails.getSubjectNameConfig().copy() : null;
     }
 
     public Long getExpectedNbOfSubjects() {
@@ -142,6 +146,14 @@ public class StudyExtraDetailsDTO {
 
     public void setScientificAdvisor(String scientificAdvisor) {
         this.scientificAdvisor = scientificAdvisor;
+    }
+
+    public SubjectNameConfig getSubjectNameConfig() {
+        return subjectNameConfig;
+    }
+
+    public void setSubjectNameConfig(SubjectNameConfig subjectNameConfig) {
+        this.subjectNameConfig = subjectNameConfig;
     }
 
     public String getSubjectNamePattern() {

@@ -20,7 +20,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 
 import org.hibernate.Hibernate;
@@ -37,6 +36,8 @@ import org.shanoir.ng.shared.security.rights.StudyUserRight;
 import org.shanoir.ng.study.model.Study;
 import org.shanoir.ng.study.repository.StudyRepository;
 import org.shanoir.ng.study.repository.StudyUserRepository;
+import org.shanoir.ng.study.security.StudySecurityService;
+import org.shanoir.ng.studycenter.StudyCenter;
 import org.shanoir.ng.studyexamination.StudyExaminationRepository;
 import org.shanoir.ng.subject.dto.SimpleSubjectDTO;
 import org.shanoir.ng.subject.dto.SubjectBatchDTO;
@@ -89,6 +90,9 @@ public class SubjectServiceImpl implements SubjectService {
 
     @Autowired
     private StudyUserRepository studyUserRepository;
+
+    @Autowired
+    private StudySecurityService studySecurityService;
 
     @Autowired
     private SubjectMapper subjectMapper;
@@ -310,28 +314,42 @@ public class SubjectServiceImpl implements SubjectService {
         if (subject.isPreclinical() || subject.getStudy() == null || subject.getStudy().getId() == null) {
             return;
         }
-        Long studyId = subject.getStudy().getId();
-        Study study = studyRepository.findById(studyId).orElse(null);
-        if (study == null || study.getExtraDetails() == null) {
+        Study study = studyRepository.findById(subject.getStudy().getId()).orElse(null);
+        String pattern = SubjectNamePatterns.toRegex(study);
+        if (pattern == null) {
             return;
         }
-        String pattern = study.getExtraDetails().getSubjectNamePattern();
-        if (pattern == null || pattern.isEmpty()) {
-            return;
-        }
-        boolean matches;
-        try {
-            matches = subject.getName() != null && subject.getName().matches(pattern);
-        } catch (PatternSyntaxException e) {
-            // a malformed stored pattern should not block subject creation study-wide
-            LOG.warn("Study {} has an invalid subjectNamePattern, ignoring it: {}", studyId, pattern, e);
-            return;
-        }
-        if (!matches) {
-            throw new ShanoirException(
-                "Subject name \"" + subject.getName() + "\" does not match the pattern required by this study.",
+        String name = subject.getName();
+        if (name == null || !name.matches(pattern)) {
+            String unknownCenterIndex = SubjectNamePatterns.unknownCenterIndex(study, name);
+            throw new ShanoirException(unknownCenterIndex != null
+                    ? "Subject name \"" + name + "\": the center index \"" + unknownCenterIndex + "\" does not exist in this study."
+                        + " Existing center indexes: " + String.join(", ", SubjectNamePatterns.centerPrefixes(study)) + "."
+                    : "Subject name \"" + name + "\" does not match the pattern required by this study.",
                 HttpStatus.UNPROCESSABLE_ENTITY.value());
         }
+        if (SubjectNamePatterns.usesCenterIndex(study)) {
+            // a user restricted to some centers of the study can only use the indexes of these centers
+            List<String> allowedIndexes = allowedCenterIndexes(study);
+            if (!name.matches(SubjectNamePatterns.toRegex(study, allowedIndexes))) {
+                throw new ShanoirException(allowedIndexes.isEmpty()
+                        ? "Subject name \"" + name + "\": none of the centers you have rights on in this study has an index"
+                            + " for the subject names. Please ask an administrator of the study to set it."
+                        : "Subject name \"" + name + "\" must contain the index of a center you have rights on in this study: "
+                            + String.join(", ", allowedIndexes) + ".",
+                    HttpStatus.UNPROCESSABLE_ENTITY.value());
+            }
+        }
+    }
+
+    @Override
+    public List<String> allowedCenterIndexes(Study study) {
+        if (!SubjectNamePatterns.usesCenterIndex(study)) {
+            return List.of();
+        }
+        List<StudyCenter> studyCenters = study.getStudyCenterList() == null ? List.of() : study.getStudyCenterList();
+        return SubjectNamePatterns.centerPrefixes(studySecurityService.filterAccessibleCenters(study.getId(), studyCenters,
+                studyCenter -> studyCenter.getCenter() == null ? null : studyCenter.getCenter().getId()));
     }
 
     @Override

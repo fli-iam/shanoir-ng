@@ -20,11 +20,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 
 import org.shanoir.ng.center.model.Center;
@@ -42,7 +39,7 @@ import org.shanoir.ng.study.model.Study;
 import org.shanoir.ng.studycenter.StudyCenter;
 import org.shanoir.ng.subject.model.Subject;
 import org.shanoir.ng.subject.repository.SubjectRepository;
-import org.shanoir.ng.subject.service.SubjectNamePatternUtils;
+import org.shanoir.ng.subject.service.SubjectNamePatterns;
 import org.shanoir.ng.subject.service.SubjectService;
 import org.shanoir.ng.tag.model.Tag;
 import org.shanoir.ng.utils.KeycloakUtil;
@@ -112,8 +109,9 @@ public class RelatedDatasetServiceImpl implements RelatedDatasetService {
         eventService.publishEvent(event);
         try {
             Study targetStudy = studyService.findById(copyData.getTargetStudyId());
-            Map<Long, IdName> subjectMapping = createSubjectsInTargetStudy(copyData.getSubjects(), copyData.getCenterIds(), targetStudy, event);
+            // centers first: the subject name pattern of the target study depends on its centers
             addCentersInTargetStudy(copyData.getCenterIds(), targetStudy, event);
+            Map<Long, IdName> subjectMapping = createSubjectsInTargetStudy(copyData.getSubjects(), copyData.getCenterIds(), targetStudy, event);
             copyDatasetsToStudy(copyData.getDatasetIds(), copyData.getTargetStudyId(), subjectMapping, event);
         } catch (ShanoirException | RuntimeException e) {
             // the event is already published as in progress: close it, as the transaction is rolled back
@@ -142,7 +140,7 @@ public class RelatedDatasetServiceImpl implements RelatedDatasetService {
         Map<String, Subject> existingByName = subjectRepository.findByStudyIdAndNameIn(targetStudy.getId(), names).stream()
                 .collect(Collectors.toMap(Subject::getName, s -> s));
 
-        String namePattern = usableSubjectNamePattern(targetStudy);
+        String namePattern = SubjectNamePatterns.toRegex(targetStudy);
         Map<String, Long> lastIdByNameBase = new HashMap<>();
 
         for (CopyData.SubjectCopy subjectCopy : subjects) {
@@ -153,7 +151,7 @@ public class RelatedDatasetServiceImpl implements RelatedDatasetService {
                 // without a name, the source subject's name would be kept, which can't satisfy the target pattern
                 Long centerId = subjectCopy.getCenterId() != null ? subjectCopy.getCenterId()
                         : (copiedCenterIds != null && copiedCenterIds.size() == 1 ? copiedCenterIds.get(0) : null);
-                newName = generateSubjectName(targetStudy, namePattern, centerId, lastIdByNameBase);
+                newName = generateSubjectName(targetStudy, centerId, lastIdByNameBase);
                 generatedName = true;
             }
             Subject targetSubject = generatedName ? null : existingByName.get(newName);
@@ -196,41 +194,37 @@ public class RelatedDatasetServiceImpl implements RelatedDatasetService {
         }
     }
 
-    /** The target study's subject name pattern, or null if none or malformed (SubjectServiceImpl ignores it then too). */
-    private String usableSubjectNamePattern(Study targetStudy) {
-        String pattern = targetStudy.getExtraDetails() != null ? targetStudy.getExtraDetails().getSubjectNamePattern() : null;
-        if (pattern == null || pattern.isEmpty()) {
-            return null;
-        }
-        try {
-            Pattern.compile(pattern);
-            return pattern;
-        } catch (PatternSyntaxException e) {
-            return null;
-        }
-    }
-
     /**
      * Next free name matching the target study's pattern: first custom name prefix (or study name),
-     * the center index when the pattern lists it, then the next unused identifier.
+     * the center index when the pattern uses it, then the next unused identifier. The center index is
+     * the one of the copied datasets' center in the target study or, when this center has none (e.g. an
+     * imaging center only used for acquisitions), the one of the only indexed center the user has rights on.
      *
      * @param lastIdByNameBase last identifier given per name base during this copy, so subjects of the
      *                         same batch don't get the same name
      */
-    private String generateSubjectName(Study targetStudy, String namePattern, Long centerId,
+    private String generateSubjectName(Study targetStudy, Long centerId,
             Map<String, Long> lastIdByNameBase) throws ShanoirException {
         String centerPrefix = null;
-        if (centerId != null && targetStudy.getStudyCenterList() != null) {
-            centerPrefix = targetStudy.getStudyCenterList().stream()
-                    .filter(studyCenter -> studyCenter.getCenter() != null && centerId.equals(studyCenter.getCenter().getId()))
-                    .map(StudyCenter::getSubjectNamePrefix)
-                    .filter(Objects::nonNull) // findFirst() can't return a null prefix
-                    .findFirst().orElse(null);
+        if (SubjectNamePatterns.usesCenterIndex(targetStudy)) {
+            if (centerId != null && targetStudy.getStudyCenterList() != null) {
+                centerPrefix = targetStudy.getStudyCenterList().stream()
+                        .filter(studyCenter -> studyCenter.getCenter() != null && centerId.equals(studyCenter.getCenter().getId()))
+                        .map(StudyCenter::getSubjectNamePrefix)
+                        .filter(prefix -> prefix != null && !prefix.isEmpty())
+                        .findFirst().orElse(null);
+            }
+            List<String> allowedIndexes = subjectService.allowedCenterIndexes(targetStudy);
+            if (centerPrefix == null || !allowedIndexes.contains(centerPrefix)) {
+                centerPrefix = allowedIndexes.size() == 1 ? allowedIndexes.get(0) : null;
+            }
         }
-        SubjectNamePatternUtils.NameBase nameBase = SubjectNamePatternUtils.computeNameBase(namePattern, centerPrefix);
+        SubjectNamePatterns.NameBase nameBase = SubjectNamePatterns.nameBase(targetStudy, centerPrefix);
         if (nameBase == null) {
-            throw new ShanoirException("A subject name matching the subject name pattern of study \"" + targetStudy.getName()
-                    + "\" can't be generated automatically, please enter the subject name.", HttpStatus.UNPROCESSABLE_ENTITY.value());
+            // the pattern requires a center index, and the one to use can't be chosen
+            throw new ShanoirException("The subject names of study \"" + targetStudy.getName() + "\" contain a center index,"
+                    + " which can't be chosen automatically for the copied subject: please enter the subject name.",
+                    HttpStatus.UNPROCESSABLE_ENTITY.value());
         }
         String base = nameBase.base();
         Long lastId = lastIdByNameBase.get(base);
@@ -255,13 +249,6 @@ public class RelatedDatasetServiceImpl implements RelatedDatasetService {
                     + "\", please enter the subject name.", HttpStatus.UNPROCESSABLE_ENTITY.value());
         }
         String name = base + id;
-        if (!name.matches(namePattern)) {
-            // the pattern requires a center index, but this center has none listed in it
-            throw new ShanoirException("The subject name pattern of study \"" + targetStudy.getName()
-                    + "\" requires a center index that the center of the copied datasets doesn't have in this study:"
-                    + " please set its subject name prefix in the study, or enter the subject name.",
-                    HttpStatus.UNPROCESSABLE_ENTITY.value());
-        }
         lastIdByNameBase.put(base, nextId);
         return name;
     }

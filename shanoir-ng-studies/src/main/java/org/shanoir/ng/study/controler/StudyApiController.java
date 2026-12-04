@@ -55,6 +55,7 @@ import org.shanoir.ng.study.service.RelatedDatasetService;
 import org.shanoir.ng.study.service.StudyService;
 import org.shanoir.ng.study.service.StudyUniqueConstraintManager;
 import org.shanoir.ng.study.service.StudyUserService;
+import org.shanoir.ng.subject.service.SubjectNamePatterns;
 import org.shanoir.ng.tag.model.Tag;
 import org.shanoir.ng.utils.KeycloakUtil;
 import org.slf4j.Logger;
@@ -433,7 +434,8 @@ public class StudyApiController implements StudyApi {
 
     private void validate(Study study, BindingResult result) throws RestServiceException {
         final FieldErrorMap errors = new FieldErrorMap().add(fieldEditionSecurityManager.validate(study))
-                .add(new FieldErrorMap(result)).add(uniqueConstraintManager.validate(study));
+                .add(new FieldErrorMap(result)).add(uniqueConstraintManager.validate(study))
+                .add(SubjectNamePatterns.validate(study));
         if (!errors.isEmpty()) {
             ErrorModel error = new ErrorModel(HttpStatus.UNPROCESSABLE_ENTITY.value(), "Bad arguments",
                     new ErrorDetails(errors));
