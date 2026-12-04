@@ -83,6 +83,7 @@ export class BidsUploadComponent {
     }
 
     public onSelectStudy() {
+        this.center = null;
         this.centerOptions = [];
         if (this.study && this.study.id && this.study.studyCenterList) {
             for (const studyCenter of this.study.studyCenterList) {
