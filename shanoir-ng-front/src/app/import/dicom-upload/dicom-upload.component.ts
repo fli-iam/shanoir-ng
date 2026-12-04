@@ -207,7 +207,6 @@ export class DicomUploadComponent implements OnDestroy {
                 this.centerOptions = options;
                 return this.selectDefaultCenter(options);
             });
-            this.getEquipmentOptions(this.center);
         }
     }
 
