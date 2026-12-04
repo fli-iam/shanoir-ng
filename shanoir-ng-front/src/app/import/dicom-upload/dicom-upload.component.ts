@@ -185,6 +185,13 @@ export class DicomUploadComponent implements OnDestroy {
     }
 
     onSelectStudy() {
+        // the center, equipment and study card belong to the previous study
+        this.center = null;
+        this.centerOptions = [];
+        this.acquisitionEquipment = null;
+        this.acquisitionEquipmentOptions = [];
+        this.studyCard = null;
+        this.studycardOptions = [];
         if (!this.study) return;
         this.useStudyCard = this.study.studyCardPolicy == "MANDATORY" ? true : false;
         if (this.useStudyCard) {
