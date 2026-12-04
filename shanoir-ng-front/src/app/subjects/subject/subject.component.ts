@@ -262,6 +262,7 @@ export class SubjectComponent extends EntityComponent<Subject> implements OnDest
         // study (and the user's centers on it) are fetched, so it can't leak across selections.
         this.allowedCenterNameRegex = null;
         this.allowedCenterPrefixes = [];
+        if (!this.subject.study) return;
         this.studyService.get(this.subject.study?.id).then(study => {
             this.subject.study = study;
             this.studyService.getTagsFromStudyId(this.subject.study.id).then(tags => {

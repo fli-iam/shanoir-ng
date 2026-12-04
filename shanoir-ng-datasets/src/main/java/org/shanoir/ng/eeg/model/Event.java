@@ -14,6 +14,7 @@
 
 package org.shanoir.ng.eeg.model;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Entity;
@@ -24,6 +25,7 @@ import org.shanoir.ng.dataset.modality.EegDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.shared.hateoas.HalEntity;
 
+import java.io.Serial;
 import java.util.Date;
 
 /**
@@ -35,6 +37,7 @@ import java.util.Date;
 public class Event extends HalEntity {
 
     /** Serial version ID. */
+    @Serial
     private static final long serialVersionUID = 1L;
 
     @JsonProperty("type")
@@ -65,6 +68,7 @@ public class Event extends HalEntity {
 
     }
 
+    @JsonCreator(mode = JsonCreator.Mode.DISABLED)
     public Event(Event other, Dataset d) {
         this.type = other.getType();
         this.description = other.getDescription();
