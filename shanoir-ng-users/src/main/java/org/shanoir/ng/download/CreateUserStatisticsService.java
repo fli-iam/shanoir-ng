@@ -49,7 +49,6 @@ public class CreateUserStatisticsService {
 
     private static final Logger LOG = LoggerFactory.getLogger(CreateUserStatisticsService.class);
 
-    @Transactional
     public void downloadUserStatistics(HttpServletResponse response) throws IOException {
 
         response.setContentType("application/zip");
