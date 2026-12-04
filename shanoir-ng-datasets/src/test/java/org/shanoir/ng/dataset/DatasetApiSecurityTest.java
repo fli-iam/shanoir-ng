@@ -323,8 +323,8 @@ public class DatasetApiSecurityTest {
         assertAccessDenied(api::massiveDownloadByExaminationId, 3L, "file", null);
         assertAccessDenied(api::massiveDownloadByExaminationId, 4L, "file", null);
 
-        //downloadStatistics(String, String, String, String)
-        assertAccessDenied(api::downloadStatistics, "", "", "", "");
+        //downloadDatasetStatistics(String, String, String, String)
+        assertAccessDenied(api::downloadDatasetStatistics, "", "", "", "");
     }
 
     private MrDataset mockDataset(Long id) {

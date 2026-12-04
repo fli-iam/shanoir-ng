@@ -497,7 +497,7 @@ public class DatasetApiController implements DatasetApi {
     }
 
     @Override
-    public ResponseEntity<String> downloadStatistics(String studyNameInRegExp, String studyNameOutRegExp, String subjectNameInRegExp, String subjectNameOutRegExp) throws IOException {
+    public ResponseEntity<String> downloadDatasetStatistics(String studyNameInRegExp, String studyNameOutRegExp, String subjectNameInRegExp, String subjectNameOutRegExp) throws IOException {
 
         String params = "";
         if (studyNameInRegExp != null && !StringUtils.isEmpty(studyNameInRegExp)) params += "\nStudy to include : " + studyNameInRegExp;

@@ -41,8 +41,8 @@ export class DownloadDatasetStatisticsComponent {
         this.buildForm();
     }
 
-    downloadStatistics(): void {
-        this.datasetService.downloadStatistics(this.form.get('studyNameInRegExp').value,
+    downloadDatasetStatistics(): void {
+        this.datasetService.downloadDatasetStatistics(this.form.get('studyNameInRegExp').value,
                                                 this.form.get('studyNameOutRegExp').value,
                                                 this.form.get('subjectNameInRegExp').value,
                                                 this.form.get('subjectNameOutRegExp').value);

@@ -191,7 +191,10 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                         @case ('checkQuality.event') {
                             <i class="fa-solid fa-star"></i>
                         }
-                        @case ('downloadStatistics.event') {
+                        @case ('downloadDatasetStatistics.event') {
+                            <i class="fa-solid fa-download"></i>
+                        }
+                        @case ('downloadUserStatistics.event') {
                             <i class="fa-solid fa-download"></i>
                         }
                         @case ('deleteExamination.event') {
@@ -216,7 +219,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                     {{ task.eventLabel }}
                 </a>
             </li>
-        }
+        }statis
     </div>
     <li routerLink="/solr-search" routerLinkActive="active">
         <i class="fas fa-sun"></i>
