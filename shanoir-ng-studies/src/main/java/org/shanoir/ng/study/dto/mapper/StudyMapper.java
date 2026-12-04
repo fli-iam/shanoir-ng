@@ -16,10 +16,12 @@ package org.shanoir.ng.study.dto.mapper;
 
 import java.util.List;
 
+import org.mapstruct.AfterMapping;
 import org.mapstruct.DecoratedWith;
 import org.mapstruct.IterableMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 import org.mapstruct.Mappings;
 import org.mapstruct.Named;
 import org.shanoir.ng.shared.core.model.IdName;
@@ -28,6 +30,7 @@ import org.shanoir.ng.study.dto.StudyLightDTO;
 import org.shanoir.ng.study.dto.StudyDTO;
 import org.shanoir.ng.study.model.Study;
 import org.shanoir.ng.study.model.StudyCardPolicy;
+import org.shanoir.ng.subject.service.SubjectNamePatterns;
 import org.shanoir.ng.timepoint.TimepointMapper;
 
 /**
@@ -81,7 +84,8 @@ public interface StudyMapper {
     @Named("study.idname")
     @Mappings({
         @Mapping(target = "studyCenterList", ignore = true),
-        @Mapping(target = "tags", ignore = true)
+        @Mapping(target = "tags", ignore = true),
+        @Mapping(target = "subjectNameConfig", ignore = true) // set by StudyDecorator
     })
     IdNameCenterStudyDTO studyToExtendedIdNameDTO(Study study);
 
@@ -90,6 +94,22 @@ public interface StudyMapper {
     default Integer map(StudyCardPolicy policy) {
         if (policy == null) return null;
         return policy.getId();
+    }
+
+
+    /**
+     * Copies the subject name configuration out of the persistence context, as it is serialized
+     * after the transaction, and adds the regex built from it.
+     */
+    @AfterMapping
+    default void mapSubjectNamePattern(Study study, @MappingTarget StudyDTO studyDTO) {
+        if (studyDTO.getExtraDetails() == null || study.getExtraDetails() == null) {
+            return;
+        }
+        if (study.getExtraDetails().getSubjectNameConfig() != null) {
+            studyDTO.getExtraDetails().setSubjectNameConfig(study.getExtraDetails().getSubjectNameConfig().copy());
+        }
+        studyDTO.getExtraDetails().setSubjectNamePattern(SubjectNamePatterns.toRegex(study));
     }
 
 }

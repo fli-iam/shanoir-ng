@@ -21,6 +21,7 @@ import org.shanoir.ng.shared.hateoas.HalEntity;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
@@ -82,6 +83,10 @@ public class StudyExtraDetails extends HalEntity {
     /** Scientific advisor ID. */
     @Column(name = "scientific_advisor")
     private String scientificAdvisor;
+
+    /** Common name pattern of the new subjects, null or without prefixType when the study has none. */
+    @Embedded
+    private SubjectNameConfig subjectNameConfig;
 
     /**
      * @return the expectedNbOfSubjects
@@ -209,5 +214,13 @@ public class StudyExtraDetails extends HalEntity {
      */
     public void setScientificAdvisor(String scientificAdvisor) {
         this.scientificAdvisor = scientificAdvisor;
+    }
+
+    public SubjectNameConfig getSubjectNameConfig() {
+        return subjectNameConfig;
+    }
+
+    public void setSubjectNameConfig(SubjectNameConfig subjectNameConfig) {
+        this.subjectNameConfig = subjectNameConfig;
     }
 }
