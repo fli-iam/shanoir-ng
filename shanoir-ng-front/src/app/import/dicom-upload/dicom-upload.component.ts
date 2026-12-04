@@ -254,7 +254,7 @@ export class DicomUploadComponent implements OnDestroy {
     }
 
     onSelectStudyCard() {
-        this.center = this.studyCard.acquisitionEquipment.center;
+        this.center = this.studyCard?.acquisitionEquipment?.center ?? null;
     }
 
     next() {
