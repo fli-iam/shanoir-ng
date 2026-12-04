@@ -1306,6 +1306,21 @@ public class ShanoirUploaderServiceClient {
      * @param subject
      * @return boolean true, if success
      */
+    /**
+     * Message of the server for the last subject creation refused in this thread, e.g. a subject name not
+     * matching the study's subject name pattern, null otherwise. Per thread: the GUI import and the mass
+     * import from a table can run at the same time.
+     */
+    private final ThreadLocal<String> subjectCreationError = new ThreadLocal<>();
+
+    /**
+     * @return the message of the server explaining why the last call to createSubject in this thread
+     *         returned null, or null when it gave none
+     */
+    public String getSubjectCreationError() {
+        return subjectCreationError.get();
+    }
+
     public Subject createSubject(
             final Subject subject,
             final boolean modeSubjectCommonNameManual,
@@ -1322,6 +1337,7 @@ public class ShanoirUploaderServiceClient {
             final boolean modeSubjectCommonNameManual,
             final Long centerId,
             final boolean checkNamePattern) {
+        subjectCreationError.remove();
         try {
             String json = Util.objectWriter.writeValueAsString(subject);
             CloseableHttpResponse response;
@@ -1338,9 +1354,12 @@ public class ShanoirUploaderServiceClient {
                     Subject subjectDTOCreated = Util.getMappedObject(response, Subject.class);
                     return subjectDTOCreated;
                 } else {
+                    String serverMessage = readErrorMessage(response);
+                    subjectCreationError.set(serverMessage);
                     LOG.error("Error in createSubject: with subject " + subject.getName()
                             + " (status code: " + code + ", message: "
-                            + apiResponseMessages.getOrDefault(code, "unknown status code") + ")");
+                            + apiResponseMessages.getOrDefault(code, "unknown status code")
+                            + (serverMessage != null ? ", server message: " + serverMessage : "") + ")");
                 }
             }
         } catch (JsonProcessingException e) {
@@ -1349,6 +1368,21 @@ public class ShanoirUploaderServiceClient {
             LOG.error(ioE.getMessage(), ioE);
         }
         return null;
+    }
+
+    /**
+     * @return the "message" of an error returned by a microservice (ErrorModel), or null
+     */
+    private static String readErrorMessage(CloseableHttpResponse response) {
+        try {
+            if (response.getEntity() == null) {
+                return null;
+            }
+            String message = Util.mapper.readTree(EntityUtils.toString(response.getEntity())).path("message").asText(null);
+            return message == null || message.isBlank() ? null : message;
+        } catch (Exception e) {
+            return null; // not an ErrorModel
+        }
     }
 
     public String findValueByKey(String key) throws Exception {

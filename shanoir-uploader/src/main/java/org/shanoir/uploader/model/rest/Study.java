@@ -46,7 +46,18 @@ public class Study implements Comparable<Study> {
 
     private Profile profile;
 
+    /** Regex built by the server from subjectNameConfig, null when the study has no subject name pattern. */
     private String subjectNamePattern;
+
+    private SubjectNameConfig subjectNameConfig;
+
+    public SubjectNameConfig getSubjectNameConfig() {
+        return subjectNameConfig;
+    }
+
+    public void setSubjectNameConfig(SubjectNameConfig subjectNameConfig) {
+        this.subjectNameConfig = subjectNameConfig;
+    }
 
     public StudyExtraDetails getExtraDetails() {
         return extraDetails;

@@ -5,7 +5,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
@@ -33,12 +32,11 @@ import org.shanoir.uploader.model.rest.Examination;
 import org.shanoir.uploader.model.rest.ImagedObjectCategory;
 import org.shanoir.uploader.model.rest.Study;
 import org.shanoir.uploader.model.rest.StudyCard;
-import org.shanoir.uploader.model.rest.StudyCenter;
 import org.shanoir.uploader.model.rest.Subject;
 import org.shanoir.uploader.model.rest.SubjectType;
 import org.shanoir.uploader.utils.ImportUtils;
 import org.shanoir.uploader.utils.QualityUtils;
-import org.shanoir.uploader.utils.SubjectNamePatternUtils;
+import org.shanoir.uploader.utils.SubjectNamePatterns;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -195,58 +193,23 @@ public class ImportFinishActionListener implements ActionListener {
             logger.info("Subject name check: newSubject={}, manualNameMode={}, subjectName={}",
                     subjectREST == null, ShUpConfig.isModeSubjectNameManual(), subjectName);
             if (subjectREST == null && ShUpConfig.isModeSubjectNameManual()) {
-                String namePattern = study.getSubjectNamePattern();
-                logger.info("Subject name check: study [{}] subjectNamePattern = {}", study.getId(), namePattern);
-                if (namePattern != null && !namePattern.isEmpty()) {
-                    if (!SubjectNamePatternUtils.nameMatchesPattern(subjectName, namePattern)) {
-                        showErrorAndReset(startButton, folderKey, null, "The subject common name \"" + subjectName
-                                + "\" does not match the pattern required by this study.");
-                        return;
+                logger.info("Subject name check: study [{}] subjectNamePattern = {}", study.getId(), study.getSubjectNamePattern());
+                List<Long> accessibleCenterIds = null;
+                if (SubjectNamePatterns.usesCenterIndex(study)) {
+                    try {
+                        // admins and members without center restriction get all the centers of the study
+                        accessibleCenterIds = ShUpOnloadConfig.getShanoirUploaderServiceClient()
+                                .findCentersByStudy(study.getId()).stream().map(Center::getId).collect(Collectors.toList());
+                    } catch (Exception e) {
+                        logger.warn("Could not fetch accessible centers for study {}, the center index rights are only "
+                                + "checked by the server.", study.getId(), e);
                     }
-                    List<StudyCenter> studyCenters = study.getStudyCenterList() != null
-                            ? study.getStudyCenterList() : new ArrayList<>();
-                    List<String> allCenterPrefixes = studyCenters.stream()
-                            .map(StudyCenter::getSubjectNamePrefix)
-                            .filter(p -> p != null && !p.isEmpty())
-                            .collect(Collectors.toList());
-                    boolean someCenterHasNoPrefix = studyCenters.stream()
-                            .anyMatch(sc -> sc.getSubjectNamePrefix() == null || sc.getSubjectNamePrefix().isEmpty());
-                    boolean patternUsesCenterPrefix = SubjectNamePatternUtils.patternUsesCenterPrefix(
-                            namePattern, allCenterPrefixes, someCenterHasNoPrefix);
-                    logger.info("Subject name check: studyCenterPrefixes={}, someCenterHasNoPrefix={}, patternUsesCenterPrefix={}",
-                            allCenterPrefixes, someCenterHasNoPrefix, patternUsesCenterPrefix);
-                    if (patternUsesCenterPrefix) {
-                        List<Center> accessibleCenters = null;
-                        try {
-                            accessibleCenters = ShUpOnloadConfig.getShanoirUploaderServiceClient()
-                                    .findCentersByStudy(study.getId());
-                        } catch (Exception e) {
-                            logger.warn("Could not fetch accessible centers for study {}, skipping the "
-                                    + "center-prefix rights check.", study.getId(), e);
-                        }
-                        logger.info("Subject name check: accessible centers = {}", accessibleCenters == null ? null
-                                : accessibleCenters.stream().map(Center::getId).collect(Collectors.toList()));
-                        if (accessibleCenters != null) {
-                            Set<Long> accessibleIds = accessibleCenters.stream()
-                                    .map(Center::getId).collect(Collectors.toSet());
-                            boolean hasAllCenters = !studyCenters.isEmpty() && studyCenters.stream()
-                                    .allMatch(sc -> sc.getCenter() != null && accessibleIds.contains(sc.getCenter().getId()));
-                            List<String> allowedPrefixes = studyCenters.stream()
-                                    .filter(sc -> sc.getCenter() != null && accessibleIds.contains(sc.getCenter().getId()))
-                                    .map(StudyCenter::getSubjectNamePrefix)
-                                    .filter(p -> p != null && !p.isEmpty())
-                                    .distinct()
-                                    .collect(Collectors.toList());
-                            logger.info("Subject name check: hasAllCenters={}, allowedPrefixes={}", hasAllCenters, allowedPrefixes);
-                            if (!hasAllCenters && !allowedPrefixes.isEmpty() && !SubjectNamePatternUtils
-                                    .nameUsesAllowedCenterPrefix(subjectName, namePattern, allowedPrefixes)) {
-                                showErrorAndReset(startButton, folderKey, null, "You may only create subjects for "
-                                        + "the centers you have rights on: the common name must include the index "
-                                        + "of one of them (" + String.join(", ", allowedPrefixes) + ").");
-                                return;
-                            }
-                        }
-                    }
+                }
+                String nameError = SubjectNamePatterns.checkName(study, subjectName, accessibleCenterIds);
+                if (nameError != null) {
+                    logger.info("Subject name check failed: {}", nameError);
+                    showErrorAndReset(startButton, folderKey, null, nameError);
+                    return;
                 }
             }
 
@@ -261,8 +224,14 @@ public class ImportFinishActionListener implements ActionListener {
                     subjectType, useExistingSubjectInStudy, isPhysicallyInvolved, subjectStudyIdentifier,
                     study, equipment);
             if (subjectREST == null) {
-                showErrorAndReset(startButton, folderKey,
-                        "shanoir.uploader.systemErrorDialog.error.wsdl.subjectcreator.createSubjectFromShup");
+                // e.g. the subject name refused by the server: show its message
+                String serverMessage = ShUpOnloadConfig.getShanoirUploaderServiceClient().getSubjectCreationError();
+                if (serverMessage != null) {
+                    showErrorAndReset(startButton, folderKey, null, serverMessage);
+                } else {
+                    showErrorAndReset(startButton, folderKey,
+                            "shanoir.uploader.systemErrorDialog.error.wsdl.subjectcreator.createSubjectFromShup");
+                }
                 return;
             }
         }
