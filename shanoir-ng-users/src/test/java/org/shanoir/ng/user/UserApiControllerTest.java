@@ -16,6 +16,7 @@ package org.shanoir.ng.user;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doNothing;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
@@ -84,6 +85,7 @@ public class UserApiControllerTest {
     private static final String REQUEST_PATH = "/users";
     private static final String REQUEST_PATH_SEARCH = REQUEST_PATH + "/search";
     private static final String REQUEST_PATH_WITH_ID = REQUEST_PATH + "/1";
+    private static final String REQUEST_PATH_FOR_STATISTICS = REQUEST_PATH + "/downloadUserStatistics";
 
     @Autowired
     private MockMvc mvc;
@@ -196,4 +198,11 @@ public class UserApiControllerTest {
                 .andExpect(status().isUnprocessableEntity());
     }
 
+    @Test
+    public void verifyUserStatisticsPermissions() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS)).andExpect(status().isUnauthorized());
+        mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS).with(user("user").roles("USER"))).andExpect(status().isForbidden());
+        mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS).with(user("user").roles("EXPERT"))).andExpect(status().isForbidden());
+        mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS).with(user("user").roles("ADMIN"))).andExpect(status().isOk());
+    }
 }

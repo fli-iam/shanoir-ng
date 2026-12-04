@@ -158,7 +158,7 @@ public interface UserApi {
 
     @Operation(summary = "downloadUserStatistics", description = "Download user statistics.")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "exported statistics as .csv file"),
+            @ApiResponse(responseCode = "204", description = "exported statistics as .csv file"),
             @ApiResponse(responseCode = "401", description = "unauthorized"),
             @ApiResponse(responseCode = "403", description = "forbidden"),
             @ApiResponse(responseCode = "500", description = "unexpected error")})
