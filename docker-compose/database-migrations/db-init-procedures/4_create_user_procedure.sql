@@ -53,9 +53,9 @@ SELECT u.id AS user_id,
             WHEN 7 then 'CAN_ANNOTATE_REVIEW'
         END) AS study_user_right
     FROM users u
-    JOIN study_user su on su.user_id = u.id
-    JOIN studies.study s on su.study_id = s.id
-    JOIN study_user_study_user_rights sur on sur.study_user_id = su.id
+    LEFT JOIN study_user su on su.user_id = u.id
+    LEFT JOIN studies.study s on su.study_id = s.id
+    LEFT JOIN study_user_study_user_rights sur on sur.study_user_id = su.id
     JOIN role as r on r.id = u.role_id;
 END //
 DELIMITER ;
