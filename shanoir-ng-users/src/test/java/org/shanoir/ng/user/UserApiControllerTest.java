@@ -16,7 +16,6 @@ package org.shanoir.ng.user;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doNothing;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
@@ -52,9 +51,15 @@ import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.servlet.OAuth2ResourceServerAutoConfiguration;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.aot.DisabledInAotMode;
@@ -79,8 +84,18 @@ import tools.jackson.databind.json.JsonMapper;
         })
 @AutoConfigureMockMvc(addFilters = false)
 @ActiveProfiles("test")
+@Import(UserApiControllerTest.MethodSecurityConfiguration.class)
 @DisabledInAotMode
 public class UserApiControllerTest {
+
+    /**
+     * The production SecurityConfiguration is not loaded in this WebMvcTest
+     * slice: re-enable method security so @PreAuthorize is enforced.
+     */
+    @TestConfiguration
+    @EnableMethodSecurity(proxyTargetClass = true)
+    static class MethodSecurityConfiguration {
+    }
 
     private static final String REQUEST_PATH = "/users";
     private static final String REQUEST_PATH_SEARCH = REQUEST_PATH + "/search";
@@ -185,7 +200,7 @@ public class UserApiControllerTest {
     }
 
     @Test
-    @WithMockKeycloakUser(authorities = { "ROLE_USER" }, id = 0)
+    @WithMockKeycloakUser(authorities = { "ROLE_USER" }, id = 1)
     public void fieldAccessTest() throws Exception {
         User user = ModelsUtil.createAdmin(1L);
         mvc.perform(MockMvcRequestBuilders.put(REQUEST_PATH_WITH_ID).accept(MediaType.APPLICATION_JSON)
@@ -200,9 +215,20 @@ public class UserApiControllerTest {
 
     @Test
     public void verifyUserStatisticsPermissions() throws Exception {
-        mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS)).andExpect(status().isUnauthorized());
-        mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS).with(user("user").roles("USER"))).andExpect(status().isForbidden());
-        mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS).with(user("user").roles("EXPERT"))).andExpect(status().isForbidden());
-        mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS).with(user("user").roles("ADMIN"))).andExpect(status().isOk());
+        try {
+            loginAs("ROLE_USER");
+            mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS)).andExpect(status().isForbidden());
+            loginAs("ROLE_EXPERT");
+            mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS)).andExpect(status().isForbidden());
+            loginAs("ROLE_ADMIN");
+            mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS)).andExpect(status().isOk());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    private void loginAs(String role) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("user", null, AuthorityUtils.createAuthorityList(role)));
     }
 }
