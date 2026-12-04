@@ -71,4 +71,16 @@ export class UserService extends EntityService<User> {
             });
     }
 
+    downloadUserStatistics() {
+        return firstValueFrom(this.http.get(AppUtils.BACKEND_API_USER_URL + '/downloadUserStatistics',
+            { observe: 'response', responseType: 'blob' }))
+            .then(response => {
+                if (response.status != 204) {
+                    this.consoleService.log('error', 'Error during creation of user statistics.');
+                } else {
+                    AppUtils.browserDownloadFileFromResponse(response)
+                }
+            });
+    }
+
 }

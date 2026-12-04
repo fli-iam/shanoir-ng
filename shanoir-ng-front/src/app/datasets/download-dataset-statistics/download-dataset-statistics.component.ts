@@ -20,13 +20,13 @@ import { DatasetService } from '../shared/dataset.service';
 import { TooltipComponent } from '../../shared/components/tooltip/tooltip.component';
 
 @Component({
-    selector: 'download-statistics',
-    templateUrl: 'download-statistics.component.html',
+    selector: 'download-dataset-statistics',
+    templateUrl: 'download-dataset-statistics.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [FormsModule, ReactiveFormsModule, TooltipComponent]
 })
 
-export class DownloadStatisticsComponent{
+export class DownloadDatasetStatisticsComponent {
 
     public form: UntypedFormGroup;
 
@@ -41,8 +41,8 @@ export class DownloadStatisticsComponent{
         this.buildForm();
     }
 
-    downloadStatistics(): void {
-        this.datasetService.downloadStatistics(this.form.get('studyNameInRegExp').value,
+    downloadDatasetStatistics(): void {
+        this.datasetService.downloadDatasetStatistics(this.form.get('studyNameInRegExp').value,
                                                 this.form.get('studyNameOutRegExp').value,
                                                 this.form.get('subjectNameInRegExp').value,
                                                 this.form.get('subjectNameOutRegExp').value);
