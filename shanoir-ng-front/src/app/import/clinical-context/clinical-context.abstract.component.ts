@@ -40,7 +40,7 @@ import { Subject } from '../../subjects/shared/subject.model';
 import { SubjectService } from '../../subjects/shared/subject.service';
 import { ContextData, ImportDataService } from '../shared/import.data-service';
 import { ImportService } from '../shared/import.service';
-import { extractPatternPrefix, extractPatternSeparator, patternUsesCenterPrefix } from '../../utils/regex-example.util';
+import { allowedCenterIndexes, centerIndexForNewSubject, subjectNamePrefill } from '../../studies/shared/subject-name-config.model';
 
 @Directive()
 export abstract class AbstractClinicalContextComponent implements OnDestroy, OnInit {
@@ -59,6 +59,8 @@ export abstract class AbstractClinicalContextComponent implements OnDestroy, OnI
     public subject: Subject;
     public examination: SubjectExamination;
     public subjectNamePrefix: string;
+    /** Ids of the selected study's centers the user has rights on. */
+    private accessibleCenterIds: number[] = [];
     protected subscriptions: Subscription[] = [];
 
     public useStudyCard: boolean = true;
@@ -253,6 +255,7 @@ export abstract class AbstractClinicalContextComponent implements OnDestroy, OnI
         /* build the studycards options and set their compatibilies */
         return this.centerService.getCentersByStudyId(study.id).then(centers => {
             const accessibleCenterIds = centers.map(center => center.id);
+            this.accessibleCenterIds = accessibleCenterIds;
             return this.studycardService.getAllForStudy(study.id).then(studyCards => {
                 if (!studyCards) studyCards = [];
 
@@ -284,6 +287,7 @@ export abstract class AbstractClinicalContextComponent implements OnDestroy, OnI
     private getCenterOptions(study: Study): Promise<Option<Center>[]> {
         if (study && study.id && study.studyCenterList) {
             return this.centerService.getCentersByStudyId(study.id).then(centers => {
+                this.accessibleCenterIds = centers.map(center => center.id);
                 centers.sort((a, b) => a.name?.trim().localeCompare(b.name.trim()));
                 return centers.map(center => {
                     const centerOption = new Option<Center>(center, center.name);
@@ -445,21 +449,13 @@ export abstract class AbstractClinicalContextComponent implements OnDestroy, OnI
         if (this.center) {
             this.loading++;
             this.acquisitionEquipment = null;
-            if (this.center) {
-                this.subjectNamePrefix = this.study.studyCenterList.find(studyCenter => studyCenter.center.id === this.center.id)?.subjectNamePrefix;
-            }
-            if (this.subjectNamePrefix) {
-                const separator = extractPatternSeparator(this.study.subjectNamePattern) ?? '-';
-                const namePrefix = extractPatternPrefix(this.study.subjectNamePattern, this.study.studyCenterList) ?? this.study.name;
-                // Only prefill the per-center index when the study's pattern actually embeds it
-                // (or when there's no pattern at all - legacy behavior). A pattern
-                // configured without center prefixes would otherwise get an unmatchable prefill.
-                const includeCenterIndex = !this.study.subjectNamePattern
-                        || patternUsesCenterPrefix(this.study.subjectNamePattern, this.study.studyCenterList);
-                this.subjectNamePrefix = includeCenterIndex
-                        ? namePrefix + separator + this.subjectNamePrefix + separator
-                        : namePrefix + separator;
-            }
+            // The subject common name is only prefilled when the study has a subject name pattern:
+            // without it, the center indexes are not used at all (no "{study name}-{center index}" prefill).
+            // The index is the one of the center following the subject, not always the acquisition center: for a
+            // center without index (e.g. created from the DICOM attributes), the only index of the user is proposed.
+            const centerIndex: string = centerIndexForNewSubject(this.study, this.center.id,
+                    allowedCenterIndexes(this.study, this.accessibleCenterIds));
+            this.subjectNamePrefix = subjectNamePrefill(this.study, centerIndex);
             this.acquisitionEquipmentOptions = this.getEquipmentOptions(this.center);
             this.selectDefaultEquipment(this.acquisitionEquipmentOptions);
             this.loading--;

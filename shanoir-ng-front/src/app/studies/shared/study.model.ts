@@ -20,6 +20,7 @@ import { User } from '../../users/shared/user.model';
 import { Field } from '../../shared/reflect/field.decorator';
 import { Subject } from "../../subjects/shared/subject.model";
 
+import { SubjectNameConfig } from './subject-name-config.model';
 import { StudyCenter } from './study-center.model';
 import { StudyType } from './study-type.enum';
 import { StudyUser } from './study-user.model';
@@ -67,7 +68,9 @@ export class Study extends Entity {
     @Field() sponsor: string = null;
     @Field() principalInvestigator: string = null;
     @Field() scientificAdvisor: string = null;
-    @Field() subjectNamePattern: string = null;
+    @Field() subjectNameConfig: SubjectNameConfig = null;
+    /** Regex built by the server from subjectNameConfig, read-only: the common name of a new subject must match it. */
+    subjectNamePattern: string = null;
     accessRequestedByCurrentUser: boolean = false;
     locked: boolean = false; // current user has no access
 

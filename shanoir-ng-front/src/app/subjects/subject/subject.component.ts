@@ -37,7 +37,7 @@ import { SubjectService } from '../shared/subject.service';
 import { Tag } from "../../tags/tag.model";
 import { dateDisplay } from "../../shared/./localLanguage/localDate.abstract";
 import { isDarkColor } from "../../utils/app.utils";
-import { regexExamples, matchPatternSuffix, escapeRegex, patternUsesCenterPrefix } from "../../utils/regex-example.util";
+import { centerIndexes, subjectNameExamples, subjectNamePrefill, subjectNameRegex, unknownCenterIndex, usesCenterIndex } from '../../studies/shared/subject-name-config.model';
 import { FormFooterComponent } from '../../shared/components/form-footer/form-footer.component';
 import { CheckboxComponent } from '../../shared/checkbox/checkbox.component';
 import { TagInputComponent } from '../../tags/tag.input.component';
@@ -93,13 +93,15 @@ export class SubjectComponent extends EntityComponent<Subject> implements OnDest
 
     /**
      * When the current user only has rights on some of the selected study's centers, and that
-     * study's subject-name pattern embeds per-center prefixes, this regex requires the new
-     * subject's common name to carry the prefix of one of the centers the user may act on.
+     * study's subject-name pattern embeds per-center prefixes, this regex (the pattern with only
+     * the prefixes of the centers the user may act on) requires the new subject's common name to carry one of them.
      * null = no such restriction (user has every center, or the pattern doesn't use them).
      */
-    private allowedCenterSegmentRegex: RegExp = null;
+    private allowedCenterNameRegex: RegExp = null;
     /** The center prefixes the user is allowed to use, for the info box. Empty = no restriction. */
     protected allowedCenterPrefixes: string[] = [];
+    /** Name prefilled from the subject name pattern of the selected study, replaced if another study is selected. */
+    private lastNamePrefill: string = null;
 
     constructor(private route: ActivatedRoute,
                 private subjectService: SubjectService,
@@ -258,7 +260,7 @@ export class SubjectComponent extends EntityComponent<Subject> implements OnDest
     public onSelectStudy() {
         // Clear any restriction from a previously selected study right away, before the new
         // study (and the user's centers on it) are fetched, so it can't leak across selections.
-        this.allowedCenterSegmentRegex = null;
+        this.allowedCenterNameRegex = null;
         this.allowedCenterPrefixes = [];
         this.studyService.get(this.subject.study?.id).then(study => {
             this.subject.study = study;
@@ -266,22 +268,45 @@ export class SubjectComponent extends EntityComponent<Subject> implements OnDest
                 this.subject.study.tags = tags ? tags : [];
             })
             this.computeCenterPrefixRestriction(study).finally(() => {
+                this.prefillNameFromPattern(study);
                 this.form.get('name')?.updateValueAndValidity();
             });
         });
     }
 
     /**
+     * Prefills the common name with the beginning required by the study's subject name pattern,
+     * e.g. "STUDY-" or "STUDY-01-" when the user may only create subjects for one center.
+     * A name typed by the user is kept: the name is only replaced while it is empty or still
+     * the previous prefill (another study selected before).
+     */
+    private prefillNameFromPattern(study: Study) {
+        if (this.mode != 'create') return;
+        const nameControl = this.form?.get('name');
+        const currentName: string = nameControl?.value ?? this.subject.name;
+        if (currentName && currentName != this.lastNamePrefill) return;
+        const centerIndex: string = this.allowedCenterPrefixes.length == 1 ? this.allowedCenterPrefixes[0] : null;
+        const prefill: string = subjectNamePrefill(study, centerIndex) ?? '';
+        this.lastNamePrefill = prefill;
+        if (nameControl) {
+            nameControl.setValue(prefill);
+        } else {
+            this.subject.name = prefill;
+        }
+    }
+
+    /**
      * Restricts which center prefix a new subject's common name may carry, based on the current
      * user's per-center rights on the selected study. No-op (restriction cleared) when the user
-     * has rights on every center of the study, when the study has no subject-name pattern, when
-     * that pattern doesn't embed center prefixes, or when none of the user's centers has a prefix.
+     * has rights on every center of the study, when the study has no subject-name pattern or when
+     * that pattern doesn't embed center prefixes. When none of the user's centers has a prefix, no
+     * name is accepted, as by the backend.
      */
     private computeCenterPrefixRestriction(study: Study): Promise<void> {
-        this.allowedCenterSegmentRegex = null;
+        this.allowedCenterNameRegex = null;
         this.allowedCenterPrefixes = [];
         if (this.mode != 'create' || !study?.id || !study.subjectNamePattern
-                || !patternUsesCenterPrefix(study.subjectNamePattern, study.studyCenterList ?? [])) {
+                || !usesCenterIndex(study.subjectNameConfig)) {
             return Promise.resolve();
         }
         return this.centerService.getCentersByStudyId(study.id).then(accessibleCenters => {
@@ -296,12 +321,8 @@ export class SubjectComponent extends EntityComponent<Subject> implements OnDest
                     .map(sc => sc.subjectNamePrefix)
                     .filter(prefix => prefix?.length > 0)
             ));
-            if (!allowedPrefixes.length) return;
-            const suffix = matchPatternSuffix(study.subjectNamePattern);
-            if (!suffix) return;
-            const sep = escapeRegex(suffix.separator);
-            const alternation = '(' + allowedPrefixes.map(prefix => escapeRegex(prefix)).join('|') + ')';
-            this.allowedCenterSegmentRegex = new RegExp(sep + alternation + sep + suffix.charClass + '{' + suffix.length + '}$');
+            // same as the backend: the name must contain the index of one of the user's centers (none: no name accepted)
+            this.allowedCenterNameRegex = subjectNameRegex(study, allowedPrefixes);
             this.allowedCenterPrefixes = allowedPrefixes;
         }).catch(() => { /* leave the restriction disabled if accessible centers can't be fetched */ });
     }
@@ -315,9 +336,21 @@ export class SubjectComponent extends EntityComponent<Subject> implements OnDest
         };
     }
 
-    /** One example per "Subject name prefix" custom names, or a single-element array. */
+    /** Center indexes of the selected study, listed when an unknown one is entered. */
+    get studyCenterIndexes(): string[] {
+        return centerIndexes(this.subject?.study?.studyCenterList);
+    }
+
+    /**
+     * One example per "Subject name prefix" custom name, with an index the user may use when the pattern has one.
+     * Empty when the pattern uses the center index and the user may use none (no example would be accepted).
+     */
     get subjectNamePatternExamples(): string[] {
-        return regexExamples(this.subject?.study?.subjectNamePattern);
+        const study: Study = this.subject?.study;
+        // a user restricted to some centers may only use their indexes, possibly none
+        const restricted: boolean = !!this.allowedCenterNameRegex;
+        const indexes: string[] = restricted ? this.allowedCenterPrefixes : centerIndexes(study?.studyCenterList);
+        return subjectNameExamples(study, indexes.slice(0, 1));
     }
 
     private subjectNamePatternValidator(): ValidatorFn {
@@ -325,13 +358,18 @@ export class SubjectComponent extends EntityComponent<Subject> implements OnDest
             const pattern = this.subject?.study?.subjectNamePattern;
             if (!pattern || !c.value) return null;
             try {
-                if (!new RegExp(pattern).test(c.value)) return { 'subjectNamePattern': true };
+                if (!new RegExp(pattern).test(c.value)) {
+                    // the most common mistake gets its own message: a center index that is not one of the study's
+                    return unknownCenterIndex(this.subject.study, c.value)
+                        ? { 'subjectNameUnknownCenterIndex': true }
+                        : { 'subjectNamePattern': true };
+                }
             } catch {
                 return null;
             }
             // The user only has rights on some of the study's centers: the common name must carry
             // the prefix of one of those centers. Same rule for the standalone form and for import.
-            if (this.allowedCenterSegmentRegex && !this.allowedCenterSegmentRegex.test(c.value)) {
+            if (this.allowedCenterNameRegex && !this.allowedCenterNameRegex.test(c.value)) {
                 return { 'subjectNameCenterPrefixRight': true };
             }
             return null;

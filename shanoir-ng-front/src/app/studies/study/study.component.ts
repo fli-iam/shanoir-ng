@@ -45,7 +45,8 @@ import { Subject } from '../../subjects/shared/subject.model';
 import { SubjectService } from '../../subjects/shared/subject.service';
 import { User } from '../../users/shared/user.model';
 import { UserService } from '../../users/shared/user.service';
-import { escapeRegex, matchPatternSuffix, splitTopLevelAlternation, unescapeRegex } from '../../utils/regex-example.util';
+import { centerIndexes, firstNamePrefix, isSubjectNamePatternEnabled, nonBlankCustomPrefixes, SubjectNameConfig, usesCenterIndex }
+    from '../shared/subject-name-config.model';
 import { capitalsAndUnderscoresToDisplayable, isDarkColor } from '../../utils/app.utils';
 import { SuperPromise } from "../../utils/super-promise";
 import { StudyCenter } from '../shared/study-center.model';
@@ -67,6 +68,7 @@ import { LocalDateFormatPipe } from "../../shared/localLanguage/localDateFormat.
 import { SizePipe } from "../../shared/utils/size.pipe";
 import { DaysLeftPipe } from "../../shared/localLanguage/daysLeft.pipe";
 
+import { SubjectNamePatternComponent } from './subject-name-pattern/subject-name-pattern.component';
 import { Selection } from './tree.service';
 import { CopyFromCsvComponent } from "./copy-csv.component";
 
@@ -76,7 +78,7 @@ import { CopyFromCsvComponent } from "./copy-csv.component";
     styleUrls: ['study.component.css'],
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [NgClass, FormsModule, ReactiveFormsModule, FormFooterComponent, RouterLink, DatepickerComponent, SelectBoxComponent, CheckboxComponent, TooltipComponent, LoadingBarComponent, TagCreatorComponent, TableComponent, StudyUserListComponent, QualityControlComponent,
-        BidsTreeComponent, StudyHistoryComponent, KeyValuePipe, LocalDateFormatPipe, DaysLeftPipe, SizePipe, CopyFromCsvComponent, ExecutionTemplateListComponent, StudyEmailMembersComponent, StudyStatisticsComponent]
+        BidsTreeComponent, StudyHistoryComponent, KeyValuePipe, LocalDateFormatPipe, DaysLeftPipe, SizePipe, CopyFromCsvComponent, ExecutionTemplateListComponent, StudyEmailMembersComponent, StudyStatisticsComponent, SubjectNamePatternComponent]
 })
 
 export class StudyComponent extends EntityComponent<Study> {
@@ -107,181 +109,55 @@ export class StudyComponent extends EntityComponent<Study> {
     protected userExpiration: Date;
     protected userExpirationColor: string;
     public openPrefix: boolean = false;
-    public useSubjectNamePattern: boolean = false;
-    public useCenterPrefix: boolean = false;
-    public namePrefixOption: string = 'study_name';
-    public customNamePrefixes: string[] = [''];
-    public separator: string = '-';
-    public idLength: number = 4;
-    public idType: 'string' | 'numeric' = 'string';
-
-    addCustomNamePrefix() {
-        this.customNamePrefixes.push('');
-        this.onPatternFieldChange();
+    /** Errors of the subject name pattern returned by the server when the study was saved. */
+    protected subjectNameConfigServerErrors: string[] = [];
+    /** "Use subject common name pattern" checked, saved or not. */
+    get useSubjectNamePattern(): boolean {
+        return isSubjectNamePatternEnabled(this.study?.subjectNameConfig);
     }
 
-    removeCustomNamePrefix(index: number) {
-        this.customNamePrefixes.splice(index, 1);
-        this.onPatternFieldChange();
+    /** "Use center index / prefix" checked as well, saved or not. */
+    get useCenterPrefix(): boolean {
+        return this.useSubjectNamePattern && !!this.study.subjectNameConfig.useCenterPrefix;
+    }
+
+    /** Beginning of the subject names shown before the center index in the Centers tab, e.g. "STUDY-". */
+    get centerIndexNamePrefix(): string {
+        const config: SubjectNameConfig = this.study?.subjectNameConfig;
+        if (!config) return '';
+        const prefix: string = firstNamePrefix(config, this.study.name) ?? (config.prefixType == 'CUSTOM' ? 'CustomPrefix' : 'StudyName');
+        return prefix + config.separator;
     }
 
     /**
-     * Keeps study.subjectNamePattern (the regex actually persisted) in sync with the
-     * pattern-builder UI fields. Called from every control in the "Subject Name Pattern"
-     * fieldset on change. Those fields modify study.subjectNamePattern directly, 
-     * the "subjectNamePattern" control has to be updated and marked dirty by hand here, 
-     * otherwise the reactive form never notices the change and the  Update button stays disabled.
+     * The subject name pattern block edits study.subjectNameConfig in place: the form control has
+     * to be updated and marked dirty by hand, otherwise the Update button stays disabled.
      */
-    onPatternFieldChange() {
-        if (!this.study) return;
-        this.study.subjectNamePattern = this.useSubjectNamePattern ? this.buildSubjectNamePatternRegex() : null;
-        const control = this.form?.get('subjectNamePattern');
+    onSubjectNameConfigChange(config: SubjectNameConfig) {
+        this.study.subjectNameConfig = config;
+        this.subjectNameConfigServerErrors = [];
+        const control = this.form?.get('subjectNameConfig');
         if (control) {
-            control.setValue(this.study.subjectNamePattern);
+            control.setValue(config);
             control.markAsDirty();
             control.updateValueAndValidity();
         }
+        // whether a center index is needed depends on the config
+        this.form?.get('studyCenterList')?.updateValueAndValidity();
     }
 
-    /**
-     * Reconstructs the pattern-builder fields (namePrefixOption, customNamePrefixes, separator,
-     * idLength, idType, useCenterPrefix) from a persisted subjectNamePattern regex, so the
-     * "Subject Name Pattern" fieldset reflects what's actually saved instead of resetting to its
-     * default values every time the study entity is (re)loaded (e.g. right after Update). The
-     * center-prefix segment isn't decomposed: it's re-derived live from study.studyCenterList by
-     * buildRawCenterPrefixSegment(); here we only detect whether the saved regex contained it
-     * (to restore useCenterPrefix) and strip it off.
-     */
-    private parseSubjectNamePatternIntoFields(pattern: string): void {
-        this.namePrefixOption = 'study_name';
-        this.customNamePrefixes = [''];
-        this.separator = '-';
-        this.idLength = 4;
-        this.idType = 'string';
-        // Default for a study without a persisted pattern yet: mirror the previous implicit
-        // behaviour, i.e. weave in the center indexes as soon as at least one center has one.
-        this.useCenterPrefix = this.getDistinctCenterPrefixes().length > 0;
-        if (!pattern) return;
+    /** Messages of the errors of a field returned by the server with a 422 when the study was saved. */
+    private fieldErrorMessages(field: string): string[] {
+        const errors: { message?: string, code?: string }[] = this.saveError?.details?.fieldErrors?.[field] ?? [];
+        return errors.map(error => error.message || error.code).filter(message => !!message);
+    }
 
-        const suffixMatch = matchPatternSuffix(pattern);
-        if (!suffixMatch) return;
-
-        this.separator = suffixMatch.separator;
-        this.idType = /[A-Za-z]/.test(suffixMatch.charClass) ? 'string' : 'numeric';
-        this.idLength = suffixMatch.length || 4;
-
-        // fullMatch.length is used to know how many characters to remove
-        // to isolate the prefix + center prefix (if exists)
-        let front = pattern.slice(1, pattern.length - suffixMatch.fullMatch.length);
-        // The persisted regex is the source of truth: the center segment is present iff the
-        // user had "Use center index / prefix" checked when the pattern was last saved.
-        const expectedCenterSegment = this.buildRawCenterPrefixSegment();
-        this.useCenterPrefix = !!expectedCenterSegment && front.endsWith(expectedCenterSegment);
-        if (this.useCenterPrefix) {
-            front = front.slice(0, front.length - expectedCenterSegment.length);
+    private subjectNameConfigValidator = (control: AbstractControl): ValidationErrors | null => {
+        const config: SubjectNameConfig = control.value;
+        if (isSubjectNamePatternEnabled(config) && config.prefixType == 'CUSTOM' && nonBlankCustomPrefixes(config).length == 0) {
+            return { customPrefixRequired: true };
         }
-
-        if (front.startsWith('(') && front.endsWith(')')) {
-            const alternatives = splitTopLevelAlternation(front.slice(1, -1)).map(a => unescapeRegex(a));
-            this.namePrefixOption = 'custom_name';
-            this.customNamePrefixes = alternatives.length ? alternatives : [''];
-        } else {
-            const literal = unescapeRegex(front);
-            if (literal && literal !== this.study?.name) {
-                this.namePrefixOption = 'custom_name';
-                this.customNamePrefixes = [literal];
-            }
-        }
-    }
-
-    onIdLengthChange(value: string) {
-        this.idLength = +value;
-        this.onPatternFieldChange();
-    }
-
-    /**
-     * Distinct, non-empty "Subject prefix" values configured per-center in the Centers tab
-     * (StudyCenter.subjectNamePrefix). When at least one exists, it's inserted into the
-     * subject name pattern between the "Subject name prefix" and the identifier.
-     */
-    private getDistinctCenterPrefixes(): string[] {
-        const prefixes = (this.study?.studyCenterList ?? [])
-            .map(studyCenter => studyCenter.subjectNamePrefix)
-            .filter(prefix => prefix?.length > 0);
-        return Array.from(new Set(prefixes));
-    }
-
-    /**
-     * The "(separator + centerPrefix)" segment of the pattern, regardless of whether the user
-     * opted to use it. Made optional as a whole when at least one center has no prefix
-     * configured yet, so subjects for those centers aren't blocked - and so we never end up
-     * with a duplicated separator when the center prefix is skipped.
-     */
-    private buildRawCenterPrefixSegment(): string {
-        const centerPrefixes = this.getDistinctCenterPrefixes();
-        if (!centerPrefixes.length) return '';
-        const someCenterHasNoPrefix = this.study.studyCenterList.some(studyCenter => !studyCenter.subjectNamePrefix?.length);
-        const alternation = '(' + centerPrefixes.map(prefix => escapeRegex(prefix)).join('|') + ')';
-        const unit = escapeRegex(this.separator) + alternation;
-        return someCenterHasNoPrefix ? '(' + unit + ')?' : unit;
-    }
-
-    /**
-     * The center-prefix segment actually woven into the pattern: empty unless the user
-     * ticked "Use center index / prefix", so an unused segment never adds a stray separator.
-     */
-    private buildCenterPrefixSegment(): string {
-        return this.useCenterPrefix ? this.buildRawCenterPrefixSegment() : '';
-    }
-
-    private buildSubjectNamePatternRegex(): string {
-        const prefixes = this.namePrefixOption == 'custom_name'
-            ? this.customNamePrefixes.filter(prefix => prefix?.length > 0)
-            : [this.study?.name];
-        if (!prefixes.length) return null;
-        const escapedPrefixes = prefixes.map(prefix => escapeRegex(prefix));
-        const prefixPart = escapedPrefixes.length == 1 ? escapedPrefixes[0] : '(' + escapedPrefixes.join('|') + ')';
-        const charClass = this.idType == 'numeric' ? '[0-9]' : '[A-Za-z0-9]';
-        return '^' + prefixPart + this.buildCenterPrefixSegment() + escapeRegex(this.separator) + charClass + '{' + this.idLength + '}$';
-    }
-
-    /**
-     * The center prefix example values used in the preview, picked once at random and kept
-     * stable across re-renders. Re-rolled only if the previous pick is no longer a valid option
-     * (e.g if removed).
-     */
-    private previewCenterPrefix: string = null;
-
-    private getPreviewCenterPrefix(centerPrefixes: string[]): string {
-        if (!centerPrefixes.length) {
-            this.previewCenterPrefix = null;
-        } else if (!this.previewCenterPrefix || !centerPrefixes.includes(this.previewCenterPrefix)) {
-            this.previewCenterPrefix = centerPrefixes[Math.floor(Math.random() * centerPrefixes.length)];
-        }
-        return this.previewCenterPrefix;
-    }
-
-    /**
-     * The "Subject name prefix" value currently in effect: the study name, or (if "Custom
-     * name(s)" is selected) the first configured custom prefix. Shared between the pattern
-     * preview and the Centers tab's per-center prefix preview, so both stay consistent.
-     */
-    get exampleSubjectNamePrefix(): string {
-        if (this.namePrefixOption == 'custom_name') {
-            const prefixes = this.customNamePrefixes.filter(prefix => prefix?.length > 0);
-            return prefixes[0] || 'CustomPrefix';
-        }
-        return this.study?.name || 'StudyName';
-    }
-
-    get subjectNamePatternPreview(): string {
-        const examplePrefix = this.exampleSubjectNamePrefix;
-        const sampleChars = this.idType == 'numeric' ? '84271937' : 'A8f2K5qZ';
-        const sample = sampleChars.substring(0, this.idLength).padEnd(this.idLength, this.idType == 'numeric' ? '0' : 'x');
-        const centerPrefixes = this.useCenterPrefix ? this.getDistinctCenterPrefixes() : [];
-        const previewCenterPrefix = this.getPreviewCenterPrefix(centerPrefixes);
-        const centerPrefixExample = previewCenterPrefix ? this.separator + previewCenterPrefix : '';
-        return examplePrefix + centerPrefixExample + this.separator + sample;
+        return null;
     }
 
     centerOptions: Option<IdName>[];
@@ -343,8 +219,6 @@ export class StudyComponent extends EntityComponent<Study> {
     public set entity(study: Study) {
         super.entity = study;
         this.updateSubjectTagsInUse();
-        this.useSubjectNamePattern = !!study?.subjectNamePattern;
-        this.parseSubjectNamePatternIntoFields(study?.subjectNamePattern);
         this.updateSubjectColumnDefs();
         this.computeExpirationDate(study);
     }
@@ -494,7 +368,7 @@ export class StudyComponent extends EntityComponent<Study> {
             'sponsor': [this.study.sponsor, [Validators.minLength(2), Validators.maxLength(200)]],
             'principalInvestigator': [this.study.principalInvestigator, [Validators.minLength(2), Validators.maxLength(200)]],
             'scientificAdvisor': [this.study.scientificAdvisor, [Validators.minLength(2), Validators.maxLength(200)]],
-            'subjectNamePattern': [this.study.subjectNamePattern]
+            'subjectNameConfig': [this.study.subjectNameConfig, [this.subjectNameConfigValidator]]
         });
 
         formGroup.setValidators(this.inclusionRatePairValidator.bind(this));
@@ -669,7 +543,6 @@ export class StudyComponent extends EntityComponent<Study> {
         studyCenterListControl.markAsDirty();
         studyCenterListControl.markAsTouched();
         studyCenterListControl.updateValueAndValidity();
-        this.onPatternFieldChange();
     }
 
     onPrefixChange() {
@@ -677,12 +550,14 @@ export class StudyComponent extends EntityComponent<Study> {
         studyCenterListControl.markAsDirty();
         studyCenterListControl.markAsTouched();
         studyCenterListControl.updateValueAndValidity();
-        this.onPatternFieldChange();
     }
 
     private validateCenter = (): ValidationErrors | null => {
         if (!Array.isArray(this.study.studyCenterList) || this.study.studyCenterList.length == 0) {
             return { noCenter: true}
+        }
+        if (usesCenterIndex(this.study.subjectNameConfig) && centerIndexes(this.study.studyCenterList).length == 0) {
+            return { centerIndexRequired: true };
         }
         return null;
     }
@@ -696,7 +571,6 @@ export class StudyComponent extends EntityComponent<Study> {
         studyCenterListControl.markAsDirty();
         studyCenterListControl.markAsTouched();
         studyCenterListControl.updateValueAndValidity();
-        this.onPatternFieldChange();
     }
 
     isMe(user: User): boolean {
@@ -837,7 +711,15 @@ export class StudyComponent extends EntityComponent<Study> {
         }).then(study => {
             if(!study){
                 if(this.saveError){
-                    this.consoleService.log('warn', this.saveError.message);
+                    this.subjectNameConfigServerErrors = this.fieldErrorMessages('subjectNameConfig');
+                    if (this.subjectNameConfigServerErrors.length) {
+                        // the block is in the Subjects tab: the user may have saved from another one
+                        // (through the fragment, as the tab links, so that they keep working)
+                        this.router.navigate(['.'], { relativeTo: this.activatedRoute, fragment: 'subjects', replaceUrl: true });
+                        this.consoleService.log('warn', 'Subject name pattern: ' + this.subjectNameConfigServerErrors.join(' / '));
+                    } else {
+                        this.consoleService.log('warn', this.saveError.message);
+                    }
                 }
                 return;
             }
