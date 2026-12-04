@@ -171,7 +171,7 @@ export class DatasetService extends EntityService<Dataset> {
             AppUtils.BACKEND_API_DATASET_URL + '/downloadDatasetStatistics', { observe: 'response', responseType: 'blob', params: params})).then(
             response => {
                 if (response.status != 204) {
-                    this.consoleService.log('error', 'Error during creation of statistics.');
+                    this.consoleService.log('error', 'Error during creation of dataset statistics.');
                 } else {
                     this.consoleService.log('info', 'Statistics are being prepared, check the Jobs page to see its progress.');
                 }
