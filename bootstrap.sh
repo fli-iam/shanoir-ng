@@ -301,9 +301,27 @@ if [ -n "$deploy" ] ; then
 	# 5. Shanoir microservices
 	# One-shot schema init: always with the JVM image/config, since native
 	# images have no init wrapper.
+	#
+	# users, studies, import and preclinical run with -Dspring.aot.enabled=true
+	# (see the CMD in docker-compose/Dockerfile). Their AOT context is generated
+	# at build time with spring.sql.init.mode=never, so it holds no SQL
+	# initializer and SHANOIR_MIGRATION=init would create the schema but never
+	# load the seed scripts (roles, dummy users...). The init one-shot is
+	# therefore run without AOT, by replacing the CMD with a plain '-jar': the
+	# Spring conditions are then evaluated at startup and init mode 'always'
+	# applies. This leaves the AOT context of the images that run in production
+	# unchanged (no init capability there), and also works with images that were
+	# built or published earlier.
 	for ms in $MICROSERVICES ; do
 		step "init: $ms"
-		dc_jvm run --rm -e SHANOIR_MIGRATION=init "$ms"
+		case "$ms" in
+			users|studies|import|preclinical)
+				dc_jvm run --rm -e SHANOIR_MIGRATION=init "$ms" -jar "/shanoir-ng-$ms.jar"
+				;;
+			*)
+				dc_jvm run --rm -e SHANOIR_MIGRATION=init "$ms"
+				;;
+		esac
 	done
 
 	# Start for real: with --native, compose recreates users/studies/import

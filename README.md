@@ -335,9 +335,20 @@ you have to add "-f docker-compose-dev.yml" argument to the "docker compose up" 
 3. initialise each microservice
    ```
    for ms in users studies datasets import preclinical ; do
-       docker-compose run --rm -e SHANOIR_MIGRATION=init "$ms"
+       case "$ms" in
+           users|studies|import|preclinical)
+               docker-compose run --rm -e SHANOIR_MIGRATION=init "$ms" -jar "/shanoir-ng-$ms.jar" ;;
+           *)
+               docker-compose run --rm -e SHANOIR_MIGRATION=init "$ms" ;;
+       esac
    done
    ```
+   The `-jar` argument replaces the image's default command, which starts
+   users, studies, import and preclinical with `-Dspring.aot.enabled=true`.
+   The AOT context of these images has no SQL initializer by design (it is built
+   with `spring.sql.init.mode=never`, so that a production container can never
+   seed the database), hence the one-shot init has to run without AOT to load
+   the seed scripts (roles, dummy users...). `bootstrap.sh` does the same.
 
 4. start the remaining containers
    ```
