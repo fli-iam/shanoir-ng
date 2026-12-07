@@ -46,7 +46,6 @@
     "@angular/compiler-cli": "^22.3.2",
     "@eslint/js": "^10.0.1",
     "@types/jasmine": "~5.1.15",
-    "@types/jasminewd2": "~2.0.13",
     "angular-eslint": "22.8.0",
     "browserslist": "^4.29.0",
     "caniuse-lite": "^1.0.30001810",
@@ -54,14 +53,11 @@
     "eslint-import-resolver-typescript": "^4.4.5",
     "eslint-plugin-import-x": "^4.19.0",
     "eslint-plugin-unused-imports": "^4.4.1",
-    "istanbul-lib-instrument": "^6.0.3",
-    "jasmine-spec-reporter": "~7.0.0",
     "karma": "^6.4.4",
     "karma-chrome-launcher": "^3.2.0",
     "karma-coverage": "^2.2.1",
     "karma-jasmine": "^5.1.0",
     "karma-jasmine-html-reporter": "^2.3.0",
-    "ts-node": "~10.9.2",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0"
   }
