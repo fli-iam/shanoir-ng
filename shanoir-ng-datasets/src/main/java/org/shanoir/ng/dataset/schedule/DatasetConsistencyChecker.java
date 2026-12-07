@@ -148,14 +148,24 @@ public class DatasetConsistencyChecker {
                     }
 
                     Integer inconsistentCount = 0;
+                    List<Long> consistentIds = new ArrayList<>();
+                    List<Long> inconsistentIds = new ArrayList<>();
                     for (Dataset dataset : partition) {
                         Hibernate.initialize(dataset.getDatasetExpressions());
                         checkDataset(dataset, writer);
-                        if (!dataset.isConsistent()) {
+                        if (dataset.isConsistent()) {
+                            consistentIds.add(dataset.getId());
+                        } else {
+                            inconsistentIds.add(dataset.getId());
                             inconsistentCount++;
                         }
                     }
-                    datasetRepository.saveAll(partition);
+                    if (!consistentIds.isEmpty()) {
+                        datasetRepository.updateConsistency(consistentIds, true);
+                    }
+                    if (!inconsistentIds.isEmpty()) {
+                        datasetRepository.updateConsistency(inconsistentIds, false);
+                    }
                     return inconsistentCount;
                 } catch (Exception e) {
                     LOG.error(e.getMessage(), e);
