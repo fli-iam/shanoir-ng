@@ -261,12 +261,6 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 			<artifactId>json</artifactId>
 			<version>${json.version}</version>
 		</dependency>
-		<!-- dependency for Apache commons-lang library -->
-		<dependency>
-			<groupId>commons-lang</groupId>
-			<artifactId>commons-lang</artifactId>
-			<version>2.3</version>
-		</dependency>
 		<!-- dependency jdatepicker to select dates -->
 		<dependency>
 			<groupId>org.jdatepicker</groupId>
