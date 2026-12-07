@@ -211,6 +211,14 @@ export class StudyUserListComponent implements ControlValueAccessor, OnChanges {
         this.onStudyUserEdit();
     }
 
+    /**
+     * Study admins have no expiration date, so the field is hidden for them
+     */
+    showExpiration(su: StudyUser): boolean {
+        return (!!su.expirationDate || this.mode != 'view')
+            && !su.studyUserRights.includes(StudyUserRight.CAN_ADMINISTRATE);
+    }
+
     onExpirationChange(su: StudyUser, expiration: Date) {
         su.expirationDate = expiration;
         this.onStudyUserEdit();
