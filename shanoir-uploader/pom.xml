@@ -96,6 +96,9 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 			<artifactId>spring-context</artifactId>
 			<version>${spring.version}</version>
 		</dependency>
+		<!-- Not used directly by ShUp code, but required at runtime: QualityCardServiceImpl
+			(shanoir-ng-datasets, used by QualityUtils) references HttpStatus and
+			RestClientException; without spring-web its class loading fails. Do not remove. -->
 		<dependency>
     		<groupId>org.springframework</groupId>
     		<artifactId>spring-web</artifactId>
