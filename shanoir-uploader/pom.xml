@@ -29,13 +29,13 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 		<java.version>21</java.version>
 		<!-- attention: the below Spring IoC container should match Spring Boot -->
 		<!-- current version of Spring Boot 3.4.0 uses Spring Framework 6.2.0 -->
-		<spring.version>6.2.0</spring.version>
+		<spring.version>6.2.19</spring.version>
 		<logback.version>1.5.3</logback.version>
 		<lombok.version>1.18.26</lombok.version>
 		<dcm4che.version>5.31.1</dcm4che.version>
-		<keycloak.version>26.2.5</keycloak.version>
-		<jackson.version>2.13.4</jackson.version>
-		<json.version>20231013</json.version>
+		<keycloak.version>26.8.0</keycloak.version>
+		<jackson.version>2.18.11</jackson.version>
+		<json.version>20260719</json.version>
 		<junit.jupiter.version>5.8.2</junit.jupiter.version>
 		<junit.platform.version>1.8.2</junit.platform.version>
 		<poi.version>5.4.0</poi.version>
@@ -61,7 +61,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 		<dependency>
 			<groupId>org.shanoir-ng</groupId>
 			<artifactId>shanoir-ng-datasets</artifactId>
-			<version>3.4.0</version>
+			<version>4.0.7</version>
 			<exclusions>
 			    <exclusion>
 			        <groupId>*</groupId>
@@ -72,7 +72,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 		<dependency>
 			<groupId>org.shanoir-ng</groupId>
 			<artifactId>shanoir-ng-import</artifactId>
-			<version>3.4.0</version>
+			<version>4.0.2</version>
 			<exclusions>
 			    <exclusion>
 			        <groupId>*</groupId>
@@ -92,21 +92,13 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 			</exclusions>
 		</dependency>
 		<dependency>
-			<groupId>org.shanoir-ng</groupId>
-			<artifactId>shanoir-ng-exchange</artifactId>
-			<version>3.4.0</version>
-			<exclusions>
-			    <exclusion>
-			        <groupId>*</groupId>
-			        <artifactId>*</artifactId>
-			    </exclusion>
-			</exclusions>
-		</dependency>
-		<dependency>
 			<groupId>org.springframework</groupId>
 			<artifactId>spring-context</artifactId>
 			<version>${spring.version}</version>
 		</dependency>
+		<!-- Not used directly by ShUp code, but required at runtime: QualityCardServiceImpl
+			(shanoir-ng-datasets, used by QualityUtils) references HttpStatus and
+			RestClientException; without spring-web its class loading fails. Do not remove. -->
 		<dependency>
     		<groupId>org.springframework</groupId>
     		<artifactId>spring-web</artifactId>
@@ -195,10 +187,6 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 			<version>${poi.version}</version>
 			<exclusions>
 				<exclusion>
-					<groupId>commons-codec</groupId>
-					<artifactId>commons-codec</artifactId>
-				</exclusion>
-				<exclusion>
 					<groupId>commons-io</groupId>
 					<artifactId>commons-io</artifactId>
 				</exclusion>
@@ -209,10 +197,6 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 			<artifactId>poi-ooxml</artifactId>
 			<version>${poi.version}</version>
 			<exclusions>
-				<exclusion>
-					<groupId>commons-codec</groupId>
-					<artifactId>commons-codec</artifactId>
-				</exclusion>
 				<exclusion>
 					<groupId>commons-io</groupId>
 					<artifactId>commons-io</artifactId>
@@ -251,11 +235,6 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 			<groupId>org.apache.commons</groupId>
 			<artifactId>commons-lang3</artifactId>
 			<version>3.17.0</version>
-		</dependency>
-		<dependency>
-			<groupId>commons-codec</groupId>
-			<artifactId>commons-codec</artifactId>
-			<version>1.17.1</version>
 		</dependency>
 		<!-- https://mvnrepository.com/artifact/com.fasterxml.jackson.core/jackson-databind -->
 		<dependency>

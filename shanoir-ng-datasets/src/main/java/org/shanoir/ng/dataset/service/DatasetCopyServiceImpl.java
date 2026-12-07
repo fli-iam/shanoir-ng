@@ -22,7 +22,6 @@ import java.util.Map;
 import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.model.DatasetExpression;
-import org.shanoir.ng.dataset.repository.DatasetExpressionRepository;
 import org.shanoir.ng.dataset.repository.DatasetRepository;
 import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.mr.MrDatasetAcquisition;
@@ -39,8 +38,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
 
 import jakarta.transaction.Transactional;
 
@@ -64,16 +61,13 @@ public class DatasetCopyServiceImpl implements DatasetCopyService {
     private SubjectRepository subjectRepository;
 
     @Autowired
-    private DatasetExpressionRepository datasetExpressionRepository;
-
-    @Autowired
     private DatasetFileRepository datasetFileRepository;
 
     private static final Logger LOG = LoggerFactory.getLogger(DatasetCopyServiceImpl.class);
 
     @Override
     @Transactional
-    public DatasetCopyService.DatasetCopyResult moveDataset(Long dsId, Long studyId, Map<Long, IdName> subjectMap, Map<Long, Examination> examMap, Map<Long, DatasetAcquisition> acqMap, Long userId) throws DatasetCopyService.NotFoundSubjectIdException, DatasetCopyService.NotFoundDatasetIdException, JsonProcessingException {
+    public DatasetCopyService.DatasetCopyResult moveDataset(Long dsId, Long studyId, Map<Long, IdName> subjectMap, Map<Long, Examination> examMap, Map<Long, DatasetAcquisition> acqMap, Long userId) throws DatasetCopyService.NotFoundSubjectIdException, DatasetCopyService.NotFoundDatasetIdException {
         DatasetCopyService.DatasetCopyResult result = new DatasetCopyService.DatasetCopyResult();
         try {
             Dataset ds = datasetRepository.findById(dsId).orElseThrow(() -> new DatasetCopyService.NotFoundDatasetIdException(dsId));
@@ -157,20 +151,6 @@ public class DatasetCopyServiceImpl implements DatasetCopyService {
         }
     }
 
-    // Save dataset and dataset files in batch to avoid memory overflow
-    @Transactional
-    public void saveDatasetWithDatasetFileBatch(Dataset dataset) {
-        List<DatasetExpression> datasetExpressions = dataset.getDatasetExpressions(); // save list
-        dataset.setDatasetExpressions(List.of()); // empty it
-        Dataset savedDataset = datasetRepository.save(dataset); // save dataset without dataset expressions
-        for (DatasetExpression dexp : datasetExpressions) { // for each dataset expression
-            dexp.setDataset(savedDataset); // attach the saved dataset to the dataset expression
-            dexp.setDatasetFiles(List.of()); // empty the list of dataset files
-            DatasetExpression savedDexp = datasetExpressionRepository.save(dexp); // save the dataset expression without dataset files
-            datasetFileRepository.copyDatasetFiles(dexp.getId(), savedDexp.getId()); // copy dataset files in a super fast single query
-        }
-    }
-
     private DatasetAcquisition moveAcquisition(DatasetAcquisition oldAcq, Dataset newDs, Long studyId,
             Subject targetSubject, Map<Long, Examination> examMap, Long userId) {
         Examination newExam = null;
@@ -193,7 +173,6 @@ public class DatasetCopyServiceImpl implements DatasetCopyService {
             newDsAcq = DatasetAcquisitionUtils.copyDatasetAcquisitionFromDatasetAcquisition(oldAcq);
         }
 
-        oldAcq.getCopies().add(newDsAcq);
         newDsAcq.setExamination(newExam);
         newDsAcq.setCopies(new ArrayList<>());
         newDsAcq.setSource(oldAcq);
@@ -208,7 +187,6 @@ public class DatasetCopyServiceImpl implements DatasetCopyService {
         Examination oldExam = acq.getExamination();
         Study newStudy = studyRepository.getReferenceById(studyId);
         Examination newExamination = new Examination(oldExam, newStudy, targetSubject);
-        oldExam.getCopies().add(newExamination);
         newExamination.setSource(oldExam);
         newExamination.setCopies(new ArrayList<>());
         examinationRepository.save(newExamination);

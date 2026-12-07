@@ -52,13 +52,16 @@ import org.shanoir.ng.shared.model.Subject;
 import org.shanoir.ng.shared.repository.StudyRepository;
 import org.shanoir.ng.shared.repository.SubjectRepository;
 import org.shanoir.ng.shared.security.ControllerSecurityService;
+import org.shanoir.ng.study.rights.ampq.RabbitMqStudyUserService;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
+import org.shanoir.ng.utils.ModelsUtil;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.io.File;
 import java.io.IOException;
@@ -81,53 +84,59 @@ public class DatasetDownloaderServiceTest {
     @Autowired
     private DatasetDownloaderServiceImpl datasetDownloaderService;
 
-    @MockBean
+    @MockitoBean
     private DatasetService datasetServiceMock;
 
-    @MockBean
+    @MockitoBean
     private DatasetMapper datasetMapperMock;
 
-    @MockBean
+    @MockitoBean
     private MrDatasetMapper mrDatasetMapperMock;
 
-    @MockBean
+    @MockitoBean
     private ExaminationService examinationService;
 
-    @MockBean
+    @MockitoBean
     private WADODownloaderService downloader;
 
-    @MockBean(name = "datasetSecurityService")
+    @MockitoBean(name = "datasetSecurityService")
     private DatasetSecurityService datasetSecurityService;
 
-    @MockBean(name = "controllerSecurityService")
+    @MockitoBean(name = "controllerSecurityService")
     private ControllerSecurityService controllerSecurityService;
 
     @TempDir
     private File tempDir;
 
-    @MockBean
+    @MockitoBean
     private EegDatasetMapper eegDatasetMapper;
 
-    @MockBean
+    @MockitoBean
     private BIDSServiceImpl bidsService;
 
-    @MockBean
+    @MockitoBean
     private SubjectRepository subjectRepository;
 
-    @MockBean
+    @MockitoBean
     private ShanoirEventService eventService;
 
-    @MockBean
+    @MockitoBean
     private StudyRepository studyRepo;
 
-    @MockBean
+    @MockitoBean
     private ImporterService importerService;
 
-    @MockBean
+    @MockitoBean
     private DicomSEGAndSRImporterService dicomSRImporterService;
 
+    @MockitoBean
+    private ConnectionFactory connectionFactory;
+
+    @MockitoBean
+    private RabbitMqStudyUserService rabbitMqStudyUserService;
+
     private Subject subject = new Subject(3L, "name");
-    private Study study = new Study(1L, "studyName", false);
+    private Study study = ModelsUtil.createStudy(1L, "studyName");
 
     private DatasetAcquisition dsAcq = new MrDatasetAcquisition();
     private DatasetMetadata updatedMetadata = new DatasetMetadata();
@@ -136,7 +145,7 @@ public class DatasetDownloaderServiceTest {
     @BeforeEach
     public void setup() throws ShanoirException, NoSuchMethodException, SecurityException, IllegalAccessException, IllegalArgumentException, InvocationTargetException, SolrServerException, IOException, RestServiceException {
         doNothing().when(datasetServiceMock).deleteById(1L);
-        given(datasetServiceMock.findById(1L)).willReturn(new MrDataset());
+        given(datasetServiceMock.findByIdWithProcessingAncestorsAndExaminationAndMetadata(1L)).willReturn(new MrDataset());
         given(datasetServiceMock.create(Mockito.mock(MrDataset.class))).willReturn(new MrDataset());
         given(studyRepo.findById(Mockito.anyLong())).willReturn(Optional.of(study));
         given(controllerSecurityService.idMatches(Mockito.anyLong(), Mockito.any(Dataset.class))).willReturn(true);

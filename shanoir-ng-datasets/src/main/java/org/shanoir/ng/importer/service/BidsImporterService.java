@@ -34,6 +34,9 @@ import java.util.Set;
 
 import org.apache.tomcat.util.json.ParseException;
 import org.json.JSONException;
+import tools.jackson.core.exc.StreamReadException;
+import tools.jackson.databind.DatabindException;
+
 import org.shanoir.ng.dataset.modality.BidsDataType;
 import org.shanoir.ng.dataset.modality.BidsDataset;
 import org.shanoir.ng.dataset.model.CardinalityOfRelatedSubjects;
@@ -58,7 +61,6 @@ import org.shanoir.ng.utils.SecurityContextUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
-import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitHandler;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -66,9 +68,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class BidsImporterService {
@@ -95,20 +96,19 @@ public class BidsImporterService {
 
     /**
      * Create BIDS dataset.
-     * @param importJob the import job
-     * @param userId the user id
+     * @param importJobStr the import job as string
      * @throws IOException
-     * @throws JsonMappingException
-     * @throws JsonParseException
+     * @throws DatabindException
+     * @throws StreamReadException
      */
     @RabbitListener(queues = RabbitMQConfiguration.IMPORTER_BIDS_DATASET_QUEUE, containerFactory = "multipleConsumersFactory")
     @RabbitHandler
     @Transactional
-    public void createAllBidsDatasetAcquisition(Message importJobStr) throws AmqpRejectAndDontRequeueException {
+    public void createAllBidsDatasetAcquisition(String importJobStr) throws AmqpRejectAndDontRequeueException {
         ShanoirEvent event = null;
         try {
             SecurityContextUtil.initAuthenticationContext("ROLE_ADMIN");
-            ImportJob importJob = objectMapper.readValue(importJobStr.getBody(), ImportJob.class);
+            ImportJob importJob = objectMapper.readValue(importJobStr, ImportJob.class);
             Long userId = importJob.getUserId();
             event = new ShanoirEvent(ShanoirEventType.IMPORT_DATASET_EVENT, importJob.getExaminationId().toString(), userId, "Starting import...", ShanoirEvent.IN_PROGRESS, importJob.getStudyId());
             eventService.publishEvent(event);
@@ -184,10 +184,10 @@ public class BidsImporterService {
 
     /**
      * Import some nifti datasets
+     * @param importJob
      * @param bidsDataType
      * @param modalityType
      * @param event
-     * @param workfolder the work folder we are working in
      * @throws IOException
      * @throws ParseException
      * @throws JSONException
@@ -301,7 +301,7 @@ public class BidsImporterService {
                 // Check equipment in json file
                 //JSONParser json = new JSONParser(new FileReader(importedFile));
                 // LinkedHashMap jsonObject = (LinkedHashMap) json.parse();
-                ObjectMapper jsonMapper = new ObjectMapper();
+                ObjectMapper jsonMapper = new JsonMapper();
                 // Parse JSON file into a LinkedHashMap
                 LinkedHashMap<String, Object> jsonObject = jsonMapper.readValue(importedFile, LinkedHashMap.class);
                 if (jsonObject.get("DeviceSerialNumber") != null) {

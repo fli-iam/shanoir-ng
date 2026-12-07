@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import javax.swing.JTabbedPane;
@@ -22,7 +23,6 @@ import javax.swing.SwingWorker;
 
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.time.DateUtils;
-import org.shanoir.ng.exchange.imports.subject.IdentifierCalculator;
 import org.shanoir.ng.importer.dicom.ImagesCreatorAndDicomFileAnalyzerService;
 import org.shanoir.ng.importer.model.ImportJob;
 import org.shanoir.ng.importer.model.ImportJobBase;
@@ -34,6 +34,7 @@ import org.shanoir.ng.importer.model.Subject;
 import org.shanoir.ng.importer.model.UploadState;
 import org.shanoir.ng.shared.dateTime.DateTimeUtils;
 import org.shanoir.ng.shared.dicom.EquipmentDicom;
+import org.shanoir.ng.utils.IdentifierCalculator;
 import org.shanoir.ng.utils.Utils;
 import org.shanoir.uploader.ShUpConfig;
 import org.shanoir.uploader.dicom.IDicomServerClient;
@@ -209,9 +210,23 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
         downloadImportJobs.put(importJob.getStudy().getStudyInstanceUID(), importJob);
         Runnable downloadOrCopyRunnable = new DownloadOrCopyRunnable(true, true, importFromTableWindow.frame, importFromTableWindow.downloadProgressBar,  dicomServerClient, dicomFileAnalyzer,  null, downloadImportJobs);
         Thread downloadThread = new Thread(downloadOrCopyRunnable);
+        AtomicReference<Throwable> downloadError = new AtomicReference<>();
+        downloadThread.setUncaughtExceptionHandler((thread, throwable) -> downloadError.set(throwable));
         downloadThread.start();
         // Wait for thread to finish
         downloadThread.join();
+        // Stop here if the download failed, before creating subject and examination on the server
+        if (downloadError.get() != null || importJob.getUploadState() != UploadState.READY) {
+            if (downloadError.get() != null) {
+                logger.error("Download from PACS failed: " + downloadError.get().getMessage(), downloadError.get());
+            }
+            importJob.setUploadState(UploadState.ERROR);
+            importJob.setErrorMessage(resourceBundle.getString("shanoir.uploader.import.table.error.pacs.copy"));
+            line[6] = importJob.getErrorMessage();
+            csvWriter.addExaminationLine(false, line);
+            logger.error(importJob.getErrorMessage());
+            return false;
+        }
 
         EquipmentDicom equipmentDicom = getAndCheckEquipmentDicom(importJob);
         if (equipmentDicom == null) {
@@ -326,7 +341,7 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
         // Profile OFSEP: in Excel table: SHANOIR_SUBJECT_NAME column is ignored
         } else {
             try {
-                subjectREST = shanoirUploaderServiceClientNG.findSubjectBySubjectIdentifier(subject.getIdentifier());
+                subjectREST = shanoirUploaderServiceClientNG.findSubjectByStudyIdAndSubjectIdentifier(studyREST.getId(), subject.getIdentifier());
                 // If the name does not match, change the subjectStudyIdentifier for this study
                 if (subjectREST != null && !subjectREST.getName().equals(importJob.getSubjectName())) {
                     subjectStudyIdentifier = importJob.getSubjectName();
@@ -521,7 +536,9 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
             importJob.setErrorMessage(resourceBundle.getString("shanoir.uploader.import.table.error.missing.data"));
             return false;
         }
-        importJob.setSelectedSeries(selectedSeries);
+        importJob.setSeries(selectedSeries);
+        // PACS query result is not needed anymore: avoid writing it into import-job.json
+        importJob.setPatients(null);
         return true;
     }
 

@@ -28,8 +28,6 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 
-import jakarta.servlet.http.HttpServletResponse;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -40,7 +38,6 @@ import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.model.DatasetRightsDTO;
 import org.shanoir.ng.dataset.repository.DatasetRepository;
-import org.shanoir.ng.dataset.service.CreateStatisticsService;
 import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.repository.DatasetAcquisitionRepository;
 import org.shanoir.ng.dicom.web.StudyInstanceUIDAndSubjectNameHandler;
@@ -59,19 +56,23 @@ import org.shanoir.ng.study.rights.StudyRightsService;
 import org.shanoir.ng.study.rights.StudyUser;
 import org.shanoir.ng.study.rights.StudyUserRightsRepository;
 import org.shanoir.ng.study.rights.UserRights;
+import org.shanoir.ng.study.rights.ampq.RabbitMqStudyUserService;
 import org.shanoir.ng.utils.ModelsUtil;
 import org.shanoir.ng.utils.Utils;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
+
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * DatasetAPI security test.
@@ -91,37 +92,40 @@ public class DatasetApiSecurityTest {
     @Autowired
     private DatasetApi api;
 
-    @MockBean
+    @MockitoBean
     private StudyRightsService rightsService;
 
-    @MockBean
-    private CreateStatisticsService createStatisticsService;
-
-    @MockBean
+    @MockitoBean
     private StudyUserRightsRepository rightsRepository;
 
     private MockHttpServletResponse response;
 
-    @MockBean
+    @MockitoBean
     private DatasetAcquisitionRepository datasetAcquisitionRepository;
 
-    @MockBean
+    @MockitoBean
     private ExaminationRepository examinationRepository;
 
-    @MockBean
+    @MockitoBean
     private StudyRepository studyRepository;
 
-    @MockBean
+    @MockitoBean
     private DatasetRepository datasetRepository;
 
-    @MockBean
+    @MockitoBean
     private ShanoirEventService shanoirEventService;
 
-    @MockBean
+    @MockitoBean
     private SolrService solrService;
 
-    @MockBean
+    @MockitoBean
     private StudyInstanceUIDAndSubjectNameHandler studyInstanceUIDHandler;
+
+    @MockitoBean
+    private ConnectionFactory connectionFactory;
+
+    @MockitoBean
+    private RabbitMqStudyUserService rabbitMqStudyUserService;
 
     @BeforeEach
     public void setup() {
@@ -169,6 +173,7 @@ public class DatasetApiSecurityTest {
         assertAccessAuthorized(api::findDatasets, PageRequest.of(0, 10));
         assertAccessAuthorized(api::downloadDatasetById, 1L, 1L, "dcm", new MockHttpServletResponse());
         assertAccessAuthorized(api::updateDataset, 1L, mockDataset(1L), mockBindingResult);
+        assertAccessDenied(api::updateDataset, 2L, mockDataset(1L), mockBindingResult);
     }
 
     private void testAll(String role) throws ShanoirException, RestServiceException {
@@ -208,24 +213,38 @@ public class DatasetApiSecurityTest {
 
         //updateDataset(Long, Dataset, BindingResult)
         given(rightsService.hasRightOnStudy(1L, "CAN_ADMINISTRATE")).willReturn(true);
+        given(rightsRepository.findByUserId(LOGGED_USER_ID)).willReturn(Arrays.asList(new StudyUser[]{su1}));
         su1.setStudyUserRights(Arrays.asList(StudyUserRight.CAN_ADMINISTRATE, StudyUserRight.CAN_SEE_ALL));
+        su1.setCenterIds(Arrays.asList(new Long[]{1L, 2L}));
+        Dataset ds = mockDataset(100L, 1L, 1L, 2L, 1L);
+        given(datasetRepository.findById(ds.getId())).willReturn(Optional.of(ds));
+        given(datasetRepository.findByDatasetAcquisitionExaminationStudy_IdIn(Arrays.asList(1L), PageRequest.of(0, 10).getSort())).willReturn(new PageImpl<>((Arrays.asList(new Dataset[]{ds}))));
+        drv = mockDatasetRightsDTO(100L, 2L, 1L);
+        given(datasetRepository.findRightsDtoBaseById(ds.getId())).willReturn(drv);
         if ("ROLE_USER".equals(role)) {
             assertAccessDenied(api::updateDataset, 1L, mockDataset(1L, 1L, 1L, 1L, 1L), mockBindingResult);
         } else if ("ROLE_EXPERT".equals(role)) {
             assertAccessAuthorized(api::updateDataset, 1L, mockDataset(1L, 1L, 1L, 1L, 1L), mockBindingResult);
-
-            Dataset ds = mockDataset(100L, 1L, 1L, 2L, 1L);
-            given(datasetRepository.findById(ds.getId())).willReturn(Optional.of(ds));
-            drv = mockDatasetRightsDTO(100L, 2L, 1L);
-            given(datasetRepository.findRightsDtoBaseById(ds.getId())).willReturn(drv);
-
             assertAccessDenied(api::updateDataset, 1L, ds, mockBindingResult);
+            // path id must match the body id, even with the right on the dataset
+            assertAccessDenied(api::updateDataset, 2L, mockDataset(1L, 1L, 1L, 1L, 1L), mockBindingResult);
         }
         assertAccessDenied(api::updateDataset, 1L, mockDataset(2L, 2L, 2L, 2L, 2L), mockBindingResult);
         assertAccessDenied(api::updateDataset, 1L, mockDataset(3L, 3L, 3L, 3L, 1L), mockBindingResult);
         assertAccessDenied(api::updateDataset, 1L, mockDataset(4L, 4L, 4L, 4L, 4L), mockBindingResult);
 
         //findDatasets(Pageable)
+        // restore a findByUserId() stub granting CAN_SEE_ALL on studies 1 & 2 (as set up in
+        // setCenterRightsContext()), since the updateDataset assertions above re-stubbed it
+        // with a study-1-only StudyUser that starves findPage()'s accessibleStudyIds.
+        StudyUser findDatasetsSu1 = new StudyUser();
+        findDatasetsSu1.setStudyId(1L);
+        findDatasetsSu1.setStudyUserRights(Arrays.asList(StudyUserRight.CAN_SEE_ALL));
+        findDatasetsSu1.setCenterIds(Arrays.asList(new Long[]{1L}));
+        StudyUser findDatasetsSu2 = new StudyUser();
+        findDatasetsSu2.setStudyId(2L);
+        findDatasetsSu2.setStudyUserRights(Arrays.asList(StudyUserRight.CAN_SEE_ALL));
+        given(rightsRepository.findByUserId(LOGGED_USER_ID)).willReturn(Arrays.asList(new StudyUser[]{findDatasetsSu1, findDatasetsSu2}));
         assertThat(api.findDatasets(PageRequest.of(0, 10)).getBody()).hasSize(1);
 
         //findDatasetByStudyId(Long)
@@ -235,21 +254,13 @@ public class DatasetApiSecurityTest {
         assertThat(api.findDatasetByStudyId(2L).getBody()).isNullOrEmpty();
         assertAccessDenied(api::findDatasetByStudyId, 3L);
 
-        //findDatasetIdsBySubjectIdStudyId(Long, Long)
-        assertAccessAuthorized(api::findDatasetIdsBySubjectIdStudyId, 1L, 1L);
-        assertThat(api.findDatasetIdsBySubjectIdStudyId(1L, 1L).getBody()).hasSize(1);
-        assertThat(api.findDatasetIdsBySubjectIdStudyId(1L, 1L).getBody().get(0)).isEqualTo(1L);
-        assertThat(api.findDatasetIdsBySubjectIdStudyId(3L, 1L).getBody()).isNullOrEmpty();
-        assertThat(api.findDatasetIdsBySubjectIdStudyId(2L, 2L).getBody()).isNullOrEmpty();
-        assertAccessDenied(api::findDatasetIdsBySubjectIdStudyId, 4L, 4L);
-
         //findDatasetsBySubjectIdStudyId(Long, Long)
-        assertAccessAuthorized(api::findDatasetsBySubjectIdStudyId, 1L, 1L);
-        assertThat(api.findDatasetsBySubjectIdStudyId(1L, 1L).getBody()).hasSize(1);
-        assertThat(api.findDatasetsBySubjectIdStudyId(1L, 1L).getBody().get(0).getId()).isEqualTo(1L);
-        assertThat(api.findDatasetsBySubjectIdStudyId(3L, 1L).getBody()).isNullOrEmpty();
-        assertThat(api.findDatasetsBySubjectIdStudyId(2L, 2L).getBody()).isNullOrEmpty();
-        assertAccessDenied(api::findDatasetsBySubjectIdStudyId, 4L, 4L);
+        assertAccessAuthorized(api::findDatasetsBySubjectId, 1L);
+        assertThat(api.findDatasetsBySubjectId(1L).getBody()).hasSize(1);
+        assertThat(api.findDatasetsBySubjectId(1L).getBody().get(0).getId()).isEqualTo(1L);
+        assertThat(api.findDatasetsBySubjectId(3L).getBody()).isNullOrEmpty();
+        assertThat(api.findDatasetsBySubjectId(2L).getBody()).isNullOrEmpty();
+        assertAccessDenied(api::findDatasetsBySubjectId, 4L);
 
         //downloadDatasetById(Long, Long, String, HttpServletResponse)
         assertAccessAuthorized(api::downloadDatasetById, 1L, 1L, "file", null);
@@ -369,7 +380,7 @@ public class DatasetApiSecurityTest {
         study.setName("");
         study.setIsDraft(false);
         study.setRelatedDatasets(new ArrayList<>());
-        study.setSubjectStudyList(new ArrayList<>());
+        study.setSubjectList(new ArrayList<>());
         study.setTags(new ArrayList<>());
         return study;
     }
@@ -477,9 +488,10 @@ public class DatasetApiSecurityTest {
         // dataset 1
         Dataset dataset1 = mockDataset(1L, 1L, 1L, 1L, 1L);
         given(datasetRepository.findById(1L)).willReturn(Optional.of(dataset1));
+        given(datasetRepository.findBySubjectId(1L)).willReturn(Arrays.asList(dataset1));
         DatasetRightsDTO drv = mockDatasetRightsDTO(100L, 2L, 1L);
         given(datasetRepository.findRightsDtoBaseById(dataset1.getId())).willReturn(drv);
-        given(datasetRepository.findByDatasetAcquisitionExaminationId(1L)).willReturn(Arrays.asList(new Dataset[]{dataset1}));
+        given(datasetRepository.findByExaminationIdWithProcessingAncestorsAndExamination(1L)).willReturn(Arrays.asList(dataset1));
         exam1.setDatasetAcquisitions(Utils.toList(dsAcq1));
         dsAcq1.setDatasets(Arrays.asList(new Dataset[]{dataset1}));
         // dataset 2
@@ -487,7 +499,7 @@ public class DatasetApiSecurityTest {
         given(datasetRepository.findById(2L)).willReturn(Optional.of(dataset2));
         DatasetRightsDTO drv2 = mockDatasetRightsDTO(100L, 2L, 3L);
         given(datasetRepository.findRightsDtoBaseById(dataset2.getId())).willReturn(drv2);
-        given(datasetRepository.findByDatasetAcquisitionExaminationId(2L)).willReturn(Arrays.asList(new Dataset[]{dataset2}));
+        given(datasetRepository.findByExaminationIdWithProcessingAncestorsAndExamination(2L)).willReturn(Arrays.asList(dataset2));
         exam2.setDatasetAcquisitions(Utils.toList(dsAcq2));
         dsAcq2.setDatasets(Arrays.asList(new Dataset[]{dataset2}));
         // dataset 3
@@ -495,7 +507,7 @@ public class DatasetApiSecurityTest {
         given(datasetRepository.findById(3L)).willReturn(Optional.of(dataset3));
         DatasetRightsDTO drv3 = mockDatasetRightsDTO(100L, 3L, 1L);
         given(datasetRepository.findRightsDtoBaseById(dataset3.getId())).willReturn(drv3);
-        given(datasetRepository.findByDatasetAcquisitionExaminationId(3L)).willReturn(Arrays.asList(new Dataset[]{dataset3}));
+        given(datasetRepository.findByExaminationIdWithProcessingAncestorsAndExamination(3L)).willReturn(Arrays.asList(dataset3));
         exam3.setDatasetAcquisitions(Utils.toList(dsAcq3));
         dsAcq3.setDatasets(Arrays.asList(new Dataset[]{dataset3}));
         // dataset 4
@@ -504,7 +516,7 @@ public class DatasetApiSecurityTest {
         given(datasetRepository.findById(4L)).willReturn(Optional.of(dataset4));
         DatasetRightsDTO drv4 = mockDatasetRightsDTO(100L, 4L, 4L);
         given(datasetRepository.findRightsDtoBaseById(dataset4.getId())).willReturn(drv4);
-        given(datasetRepository.findByDatasetAcquisitionExaminationId(4L)).willReturn(Arrays.asList(new Dataset[]{dataset4}));
+        given(datasetRepository.findByExaminationIdWithProcessingAncestorsAndExamination(4L)).willReturn(Arrays.asList(dataset4));
 
         try {
             DatasetLight datasetLight1 = new DatasetLight(1L, "ds1", MrDataset.class, 1L, "study1", 1L, "subject1", LocalDate.now(), false, 1L);
@@ -523,7 +535,7 @@ public class DatasetApiSecurityTest {
         given(rightsRepository.findByUserId(LOGGED_USER_ID)).willReturn(Arrays.asList(new StudyUser[]{su1}));
         given(datasetRepository.findAll(Mockito.any(Pageable.class))).willReturn(new PageImpl<>(Arrays.asList(new Dataset[]{dataset1, dataset3})));
         given(rightsRepository.findDistinctStudyIdByUserId(LOGGED_USER_ID, StudyUserRight.CAN_SEE_ALL.getId())).willReturn(Arrays.asList(1L, 2L));
-        given(datasetRepository.findByDatasetAcquisitionExaminationStudy_IdIn(Arrays.asList(1L, 2L), PageRequest.of(0, 10).getSort())).willReturn(new PageImpl<>((Arrays.asList(new Dataset[]{dataset1, dataset2, dataset3}))));
+        given(datasetRepository.findByStudyIdsWithProcessingAncestorsAndExamination(Arrays.asList(1L, 2L), PageRequest.of(0, 10).getSort())).willReturn(Arrays.asList(dataset1, dataset2, dataset3));
 
         given(datasetRepository.findAllById(Utils.toList(1L))).willReturn(Utils.toList(dataset1));
         given(datasetRepository.findAllById(Utils.toList(1L, 3L))).willReturn(Utils.toList(dataset1, dataset3));
