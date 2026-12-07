@@ -159,6 +159,7 @@ export class StudyDTOService {
         }
 
         entity.isDraft = dto.isDraft;
+        entity.neurobagelExport = dto.neurobagelExport;
         if (dto.extraDetails) {
             entity.expectedNbOfSubjects = dto.extraDetails.expectedNbOfSubjects;
             entity.averageExaminationSize = dto.extraDetails.averageExaminationSize;
@@ -287,6 +288,7 @@ export class StudyDTO {
     license: string;
     storageVolume: StudyStorageVolumeDTO;
     isDraft: boolean;
+    neurobagelExport: boolean;
     extraDetails: StudyExtraDetailsDTO;
 
     constructor(study: Study) {
@@ -327,6 +329,7 @@ export class StudyDTO {
         this.description = study.description;
         this.license = study.license;
         this.isDraft = study.isDraft;
+        this.neurobagelExport = study.neurobagelExport;
         this.extraDetails = {
             "expectedNbOfSubjects": study.expectedNbOfSubjects,
             "averageExaminationSize": study.averageExaminationSize,
@@ -381,6 +384,25 @@ export class StudyLight {
         study.studyTags = studyLight.studyTags;
         return study;
     }
+}
+
+
+export class StudyStatisticsDTO {
+  studyId: number;
+  centerId: number;
+  centerName: string;
+  centerPrefix: string;
+  subjectId: number;
+  commonName: string;
+  examinationId: number;
+  examinationComment: string;
+  examinationDate: string;
+  datasetAcquisitionId: number;
+  importDate: string;
+  datasetId: number;
+  datasetName: string;
+  modality: string;
+  quality: string;
 }
 
 

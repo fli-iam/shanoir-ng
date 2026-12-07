@@ -26,7 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Service to manage rabbit MQ calls concerning study cards.
@@ -41,17 +41,6 @@ public class RabbitMqStudyCardService {
 
     @Autowired
     private ObjectMapper mapper;
-
-    @RabbitListener(queues = RabbitMQConfiguration.FIND_STUDY_CARD_QUEUE, containerFactory = "multipleConsumersFactory")
-    @RabbitHandler
-    @Transactional
-    public String findStudyCard(String message) {
-        try {
-            return mapper.writeValueAsString(studyCardRepository.findById(Long.valueOf(message)).orElse(null));
-        } catch (Exception e) {
-            throw new AmqpRejectAndDontRequeueException(e);
-        }
-    }
 
     @RabbitListener(queues = RabbitMQConfiguration.IMPORT_STUDY_CARD_QUEUE, containerFactory = "multipleConsumersFactory")
     @RabbitHandler

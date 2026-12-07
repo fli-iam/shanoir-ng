@@ -85,10 +85,16 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                             <li [class.active]="activeTab == 'quality'" [routerLink]="'.'" [fragment]="'quality'" replaceUrl="true">Quality</li>
                         }
                         <li [class.active]="activeTab == 'bids'" [routerLink]="'.'" [fragment]="'bids'" replaceUrl="true">BIDS</li>
+                        @if (keycloakService.isUserAdminOrExpert()) {
+                            <li [class.active]="activeTab == 'statistics'" [routerLink]="'.'" [fragment]="'statistics'" replaceUrl="true">Statistics</li>
+                        }
                     }
                     @if (mode != 'view') {
                         <li [class.active]="activeTab == 'quality'" class="disabled" replaceUrl="true">Quality</li>
                         <li [class.active]="activeTab == 'bids'" class="disabled" replaceUrl="true">BIDS</li>
+                        @if (keycloakService.isUserAdminOrExpert()) {
+                            <li [class.active]="activeTab == 'statistics'" class="disabled" replaceUrl="true">Statistics</li>
+                        }
                     }
                     @if (isStudyAdmin) {
                         <li
@@ -350,7 +356,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                                 <label>My access expiration date</label>
                                 <span class="right-col" [style.color]="userExpirationColor">
                                     {{ userExpiration | localDateFormatPipe }} ({{ userExpiration | daysLeftPipe }} days left)
-                                    <button class="right-button" (click)="accessRequestService.openAccessExtensionModal(userExpiration, study)">Ask extension</button>
+                                    <button type="button" class="right-button" (click)="accessRequestService.openAccessExtensionModal(userExpiration, study)">Ask extension</button>
                                 </span>
                             </li>
                         }
@@ -406,6 +412,21 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                                         <checkbox formControlName="visibleByDefault"></checkbox>
                                     }
                                 }
+                            </span>
+                        </li>
+                        <li>
+                            <label i18n="Study detail|Neurobagel export label@@studyDetailNeurobagelExport">Exposed to Neurobagel</label>
+                            <span class="right-col">
+                                @if (mode != 'view' && isAdmin()) {
+                                    <checkbox formControlName="neurobagelExport"></checkbox>
+                                } @else {
+                                    @if (study.neurobagelExport) {
+                                        <span class="bool-true"><i class="fas fa-check"></i></span>
+                                    } @else {
+                                        <span class="bool-false"><i class="fas fa-times"></i></span>
+                                    }
+                                }
+                                <tool-tip>Publishes the study's metadata (subject counts, ages, sexes, imaging modalities) to the Neurobagel federated search. Only administrators can change it.</tool-tip>
                             </span>
                         </li>
                         <li>
@@ -850,6 +871,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                         [users]="users"
                         [studyCenters]="study.studyCenterList"
                         [study]="study"
+                        [isStudyAdmin]="isStudyAdmin"
                         [mode]="mode"></studyuser-list>
                 </fieldset>
                 @if (hasEmailMembersRight && mode == 'view') {
@@ -886,6 +908,12 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                     <fieldset [class.hidden-tab]="activeTab != 'bids'" tab="bids">
                         <legend>BIDS tree</legend>
                         <bids-tree [studyId]="id" [studyName]="study.name"></bids-tree>
+                    </fieldset>
+                }
+                @if (mode == 'view' && keycloakService.isUserAdminOrExpert()) {
+                    <fieldset [class.hidden-tab]="activeTab != 'statistics'" tab="statistics">
+                        <legend>Statistics parameters</legend>
+                        <study-statistics [studyId]="id"></study-statistics>
                     </fieldset>
                 }
                 @if (mode == 'view') {

@@ -16,6 +16,7 @@ package org.shanoir.ng.subject.service;
 
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.BDDMockito.given;
 
@@ -30,9 +31,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.shanoir.ng.shared.configuration.RabbitMQConfiguration;
 import org.shanoir.ng.shared.event.ShanoirEventService;
-import org.shanoir.ng.shared.exception.EntityNotFoundException;
 import org.shanoir.ng.shared.exception.ShanoirException;
+import org.shanoir.ng.study.model.Study;
 import org.shanoir.ng.subject.model.HemisphericDominance;
 import org.shanoir.ng.subject.model.ImagedObjectCategory;
 import org.shanoir.ng.subject.model.PseudonymusHashValues;
@@ -40,9 +42,10 @@ import org.shanoir.ng.subject.model.Sex;
 import org.shanoir.ng.subject.model.Subject;
 import org.shanoir.ng.subject.model.UserPersonalCommentSubject;
 import org.shanoir.ng.subject.repository.SubjectRepository;
-import org.shanoir.ng.study.model.Study;
 import org.shanoir.ng.utils.ModelsUtil;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -68,6 +71,12 @@ public class SubjectServiceTest {
     @MockitoBean
     private ShanoirEventService eventService;
 
+    @MockitoBean
+    private ConnectionFactory connectionFactory;
+
+    @MockitoBean
+    private RabbitTemplate rabbitTemplate;
+
     @Autowired
     private SubjectServiceImpl subjectService;
 
@@ -88,9 +97,28 @@ public class SubjectServiceTest {
 
     @Test
     @WithMockKeycloakUser(id = 3, username = "jlouis", authorities = { "ROLE_ADMIN" })
-    public void deleteByIdTest() throws EntityNotFoundException {
+    public void deleteByIdTest() throws ShanoirException {
+        given(rabbitTemplate.convertSendAndReceive(RabbitMQConfiguration.SUBJECT_HAS_COPIED_DATA_QUEUE, TEMP_ID)).willReturn(false);
         subjectService.deleteById(TEMP_ID);
         Mockito.verify(subjectRepository, Mockito.times(1)).deleteById(Mockito.anyLong());
+    }
+
+    @Test
+    @WithMockKeycloakUser(id = 3, username = "jlouis", authorities = { "ROLE_ADMIN" })
+    public void deleteByIdWithCopiedDataTest() {
+        given(rabbitTemplate.convertSendAndReceive(RabbitMQConfiguration.SUBJECT_HAS_COPIED_DATA_QUEUE, TEMP_ID)).willReturn(true);
+        ShanoirException e = assertThrows(ShanoirException.class, () -> subjectService.deleteById(TEMP_ID));
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY.value(), e.getErrorCode());
+        Mockito.verify(subjectRepository, Mockito.never()).deleteById(Mockito.anyLong());
+    }
+
+    @Test
+    @WithMockKeycloakUser(id = 3, username = "jlouis", authorities = { "ROLE_ADMIN" })
+    public void deleteByIdWithoutDatasetsAnswerTest() {
+        given(rabbitTemplate.convertSendAndReceive(RabbitMQConfiguration.SUBJECT_HAS_COPIED_DATA_QUEUE, TEMP_ID)).willReturn(null);
+        ShanoirException e = assertThrows(ShanoirException.class, () -> subjectService.deleteById(TEMP_ID));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), e.getErrorCode());
+        Mockito.verify(subjectRepository, Mockito.never()).deleteById(Mockito.anyLong());
     }
 
     @Test

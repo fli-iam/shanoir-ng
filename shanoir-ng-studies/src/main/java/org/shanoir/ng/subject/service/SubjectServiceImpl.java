@@ -58,9 +58,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Subject service implementation.
@@ -106,10 +105,16 @@ public class SubjectServiceImpl implements SubjectService {
 
     @Override
     @Transactional
-    public void deleteById(final Long id) throws EntityNotFoundException {
+    public void deleteById(final Long id) throws ShanoirException {
         Optional<Subject> subjectOpt = subjectRepository.findById(id);
         if (subjectOpt.isEmpty()) {
             throw new EntityNotFoundException(Subject.class, id);
+        }
+        // The datasets ms refuses to delete copied examinations: check it before deleting
+        // the subject here, otherwise its copied data would be left without subject.
+        if (hasCopiedData(id)) {
+            throw new ShanoirException("This subject has data that was copied into another study."
+                    + " Delete the copies first.", HttpStatus.UNPROCESSABLE_ENTITY.value());
         }
 
         Subject subject = subjectOpt.get();
@@ -127,7 +132,7 @@ public class SubjectServiceImpl implements SubjectService {
         try {
             rabbitTemplate.convertAndSend(RabbitMQConfiguration.DELETE_SUBJECT_QUEUE,
                     objectMapper.writeValueAsString(event));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error("Could not request the deletion of the data of subject {}", id, e);
             throw new IllegalStateException(
                     "Error while communicating with MS Datasets to delete subject " + id, e);
@@ -339,7 +344,7 @@ public class SubjectServiceImpl implements SubjectService {
             rabbitTemplate.convertSendAndReceive(RabbitMQConfiguration.SUBJECT_UPDATE_QUEUE,
                     objectMapper.writeValueAsString(subjectDTO));
             return true;
-        } catch (AmqpException | JsonProcessingException e) {
+        } catch (AmqpException | JacksonException e) {
             throw new MicroServiceCommunicationException(
                     "Error while communicating with MS Datasets to update subject.");
         }
@@ -357,7 +362,7 @@ public class SubjectServiceImpl implements SubjectService {
                     RabbitMQConfiguration.SUBJECT_BATCH_UPDATE_QUEUE,
                     objectMapper.writeValueAsString(batchDTO));
             return true;
-        } catch (AmqpException | JsonProcessingException e) {
+        } catch (AmqpException | JacksonException e) {
             throw new MicroServiceCommunicationException("Error while communicating with MS Datasets to batch update subjects.");
         }
     }
@@ -421,9 +426,11 @@ public class SubjectServiceImpl implements SubjectService {
                 page, studyIds);
     }
 
-    @Override
+    @Transactional(readOnly = true)
     public List<Subject> findByPreclinical(boolean preclinical) {
-        return subjectRepository.findByPreclinical(preclinical);
+        List<Subject> list = subjectRepository.findByPreclinical(preclinical);
+        list.stream().map(Subject::getStudy).distinct().toList().forEach(study -> Hibernate.initialize(study.getTags()));
+        return list;
     }
 
     @Override
@@ -446,6 +453,25 @@ public class SubjectServiceImpl implements SubjectService {
      * @param eventType the type of event
      * @return the published event
      */
+    /**
+     * Ask the datasets ms if some examinations of this subject were copied into another study.
+     * When the datasets ms does not answer, the deletion is refused rather than risking orphan data.
+     */
+    private boolean hasCopiedData(Long subjectId) throws ShanoirException {
+        Object reply;
+        try {
+            reply = rabbitTemplate.convertSendAndReceive(RabbitMQConfiguration.SUBJECT_HAS_COPIED_DATA_QUEUE, subjectId);
+        } catch (AmqpException e) {
+            LOG.error("Could not check whether subject {} has copied data", subjectId, e);
+            reply = null;
+        }
+        if (reply == null) {
+            throw new ShanoirException("Could not check whether this subject has copied data, it was not deleted.",
+                    HttpStatus.SERVICE_UNAVAILABLE.value());
+        }
+        return Boolean.TRUE.equals(reply);
+    }
+
     private ShanoirEvent publishSubjectEvent(Subject subject, String eventType) {
         Study study = subject.getStudy();
         String eventMsg;
