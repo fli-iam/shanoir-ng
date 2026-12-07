@@ -113,16 +113,6 @@ public class Study extends IdName {
     public Study() { }
 
     /**
-     * @param id
-     * @param name
-     */
-    public Study(Long id, String name, boolean isDraft) {
-        this.setId(id);
-        this.setName(name);
-        this.setIsDraft(isDraft);
-    }
-
-    /**
      * @return the subjectList
      */
     public List<Subject> getSubjectList() {
