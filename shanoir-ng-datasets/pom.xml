@@ -30,6 +30,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>25</java.version>
+        <mariadb.version>3.5.11</mariadb.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <solrj.version>9.4.1</solrj.version>
         <spring.data.solr.version>4.3.15</spring.data.solr.version>
