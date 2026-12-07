@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.shanoir.ng.examination.model.Examination;
 import org.shanoir.ng.examination.repository.ExaminationRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDate;
@@ -73,6 +73,21 @@ public class ExaminationRepositoryTest {
     //     List<Examination> examinationsDb = repository.findByStudyIdIn(Arrays.asList(STUDY_TEST_1_ID), pageable);
     //     assertThat(examinationsDb.size()).isEqualTo(2);
     // }
+
+    @Test
+    public void existsCopyOfSubjectExaminations() throws Exception {
+        assertThat(repository.existsCopyOfSubjectExaminations(SUBJECT_TEST_1_ID)).isFalse();
+
+        // examination 2 (subject 2) becomes a copy of examination 1 (subject 1)
+        Examination source = repository.findById(EXAMINATION_TEST_1_ID).orElseThrow();
+        Examination copy = repository.findById(2L).orElseThrow();
+        copy.setSource(source);
+        repository.save(copy);
+
+        assertThat(repository.existsCopyOfSubjectExaminations(SUBJECT_TEST_1_ID)).isTrue();
+        // the copy itself has not been copied
+        assertThat(repository.existsCopyOfSubjectExaminations(2L)).isFalse();
+    }
 
     @Test
     public void findBySubjectId() throws Exception {
