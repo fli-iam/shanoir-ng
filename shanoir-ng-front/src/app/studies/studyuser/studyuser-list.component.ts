@@ -192,6 +192,10 @@ export class StudyUserListComponent implements ControlValueAccessor, OnChanges {
             const index = su.studyUserRights.indexOf(right, 0);
             if (index > -1) su.studyUserRights.splice(index, 1);
         }
+        // Study admins have no expiration date (the backend drops it on save)
+        if (right == StudyUserRight.CAN_ADMINISTRATE && selected) {
+            su.expirationDate = null;
+        }
         this.onStudyUserEdit();
     }
 
