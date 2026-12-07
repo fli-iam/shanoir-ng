@@ -38,16 +38,17 @@ import org.shanoir.ng.preclinical.extra_data.physiological_data.PhysioDataUnique
 import org.shanoir.ng.preclinical.extra_data.physiological_data.PhysiologicalData;
 import org.shanoir.ng.shared.error.FieldErrorMap;
 import org.shanoir.ng.shared.exception.ShanoirException;
+import org.shanoir.ng.storage.StorageService;
 import org.shanoir.ng.utils.ExtraDataModelUtil;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
@@ -61,7 +62,10 @@ import com.google.gson.GsonBuilder;
  *
  */
 
-@WebMvcTest(controllers = ExtraDataApiController.class)
+@WebMvcTest(controllers = ExtraDataApiController.class,
+        excludeAutoConfiguration = {
+                org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerAutoConfiguration.class
+        })
 @AutoConfigureMockMvc(addFilters = false)
 @ContextConfiguration(classes = ShanoirPreclinicalApplication.class)
 @ActiveProfiles("test")
@@ -89,33 +93,36 @@ public class ExtraDataApiControllerTest {
     @Autowired
     private MockMvc mvc;
 
-    @MockBean
+    @MockitoBean
     private ExtraDataService<ExaminationExtraData> extraDataServiceMock;
 
-    @MockBean
+    @MockitoBean
     private ExtraDataService<PhysiologicalData> physioDataService;
 
-    @MockBean
+    @MockitoBean
     private ExtraDataService<BloodGasData> bloodGasDataService;
 
-    @MockBean
+    @MockitoBean
     private ExtraDataUniqueConstraintManager uniqueConstraintManager;
 
-    @MockBean
+    @MockitoBean
     private PhysioDataUniqueConstraintManager physioConstraintManager;
 
-    @MockBean
+    @MockitoBean
     private BloogGasUniqueConstraintManager bloodGasConstraintManager;
 
-    @MockBean
+    @MockitoBean
     private ExtraDataEditableByManager editableOnlyValidator;
+
+    @MockitoBean
+    private StorageService storageService;
 
     @TempDir
     private static File tempFolder;
 
     @BeforeAll
     public static void beforeClass() {
-        System.setProperty("preclinical.uploadExtradataFolder",  tempFolder.getAbsolutePath() + "/tmp/");
+        System.setProperty("storage.file-system.datasets-data",  tempFolder.getAbsolutePath() + "/tmp/");
     }
 
     @BeforeEach

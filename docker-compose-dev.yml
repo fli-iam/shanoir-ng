@@ -20,7 +20,9 @@ services:
       context: docker-compose
       target: keycloak-database
     environment:
-      - MYSQL_DATABASE=keycloak
+      - MARIADB_DATABASE=keycloak
+      - MARIADB_ROOT_PASSWORD=password
+      - MARIADB_AUTO_UPGRADE=1
     ulimits:
       nofile:
         soft: 262144
@@ -29,19 +31,28 @@ services:
       - "keycloak-database-data:/var/lib/mysql"
     networks:
       - shanoir_ng_network
+    healthcheck:
+      test: [ "CMD", "mariadb-admin", "ping", "-h", "localhost", "-u", "root", "-ppassword" ]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+      start_period: 10s
   keycloak:
     container_name: "${SHANOIR_PREFIX}keycloak"
     #command: ["start-dev"]   # default is "start" to run in production mode
     environment:
-      - SHANOIR_ADMIN_EMAIL
-      - SHANOIR_ADMIN_NAME
+      - SHANOIR_NOTIFICATION_EMAIL
+      - SHANOIR_NOTIFICATION_NAME
       - SHANOIR_URL_SCHEME
       - SHANOIR_URL_HOST
       - SHANOIR_VIEWER_OHIF_URL_SCHEME
       - SHANOIR_VIEWER_OHIF_URL_HOST
+      - SHANOIR_VIEWER_VIDEPE_URL_SCHEME
+      - SHANOIR_VIEWER_VIDEPE_URL_HOST
       - SHANOIR_MIGRATION
       - SHANOIR_KEYCLOAK_USER
       - SHANOIR_KEYCLOAK_PASSWORD
+      - SHANOIR_KEYCLOAK_URL
       - SHANOIR_ALLOWED_ADMIN_IPS
       - SHANOIR_SMTP_HOST
       - SHANOIR_SMTP_PORT
@@ -51,6 +62,7 @@ services:
       - SHANOIR_SMTP_STARTTLS_ENABLE
       - SHANOIR_SMTP_STARTTLS_REQUIRED
       - SHANOIR_SMTP_FROM
+      - NEUROBAGEL_CLIENT_SECRET
     build:
       context: docker-compose
       target: keycloak
@@ -62,7 +74,8 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      - "keycloak-database"
+      keycloak-database:
+          condition: service_healthy
   #
   # RabbitMQ: inter-microservices communication
   #
@@ -77,7 +90,25 @@ services:
     networks:
       - shanoir_ng_network
   #
-  # Database for all other microservices
+  # Init service: run and stop. Create temporary certificate
+  # related to SHANOIR_URL_HOST for all Shanoir microservices
+  # and set rights on log folder for native images
+  #
+  init-cert-and-logs:
+    container_name: "${SHANOIR_PREFIX}init-cert-and-logs"
+    build:
+      context: docker-compose
+      target: init-cert-and-logs
+    environment:
+      - SHANOIR_URL_HOST
+      - SHANOIR_CERTIFICATE
+      - SHANOIR_CERTIFICATE_PEM_CRT
+      - SHANOIR_CERTIFICATE_PEM_KEY
+    volumes:
+      - "certificate-share-data:/etc/ssl/certs/java"
+      - "logs:/var/log/shanoir-ng-logs"
+  #
+  # Database for all Shanoir microservices
   #
   database:
     container_name: "${SHANOIR_PREFIX}database"
@@ -85,10 +116,9 @@ services:
       context: docker-compose
       target: database
     command: --max_allowed_packet 20000000
-    env_file:
-      - ./docker-compose/database/variables.env
     environment:
-      - SHANOIR_MIGRATION
+      - MARIADB_ROOT_PASSWORD=password
+      - MARIADB_AUTO_UPGRADE=1
     ulimits:
       nofile:
         soft: 262144
@@ -99,6 +129,28 @@ services:
      - "3307:3306"
     networks:
       - shanoir_ng_network
+    healthcheck:
+      test: [ "CMD", "mariadb-admin", "ping", "-h", "localhost", "-u", "root", "-ppassword" ]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+      start_period: 10s
+  #
+  # Migrations for the database
+  #
+  database-migrations:
+    container_name: "${SHANOIR_PREFIX}database-migrations"
+    build:
+      context: docker-compose
+      target: database-migrations
+    environment:
+      - SHANOIR_MIGRATION
+    networks:
+      - shanoir_ng_network
+    depends_on:
+      database:
+        condition: service_healthy  # wait for MariaDB to be ready
+    restart: "no" # don't restart after it exits cleanly
   #
   # Users microservice
   #
@@ -111,27 +163,41 @@ services:
       - SHANOIR_PREFIX
       - SHANOIR_URL_SCHEME
       - SHANOIR_URL_HOST
+      - SHANOIR_INSTANCE_NAME
+      - SHANOIR_KEYCLOAK_URL
+      - SHANOIR_KEYCLOAK_INTERNAL_URL
       - SHANOIR_KEYCLOAK_USER
       - SHANOIR_KEYCLOAK_PASSWORD
-      - SHANOIR_ADMIN_EMAIL
+      - SHANOIR_NOTIFICATION_EMAIL
+      - SHANOIR_NOTIFICATION_NAME
       - SHANOIR_CERTIFICATE
       - SHANOIR_CERTIFICATE_PEM_CRT
       - SHANOIR_CERTIFICATE_PEM_KEY
       - SHANOIR_MIGRATION
+      - DEV_USERS_DEFAULT_PASSWORD
       - VIP_SERVICE_EMAIL
       - SHANOIR_SMTP_HOST
       - SHANOIR_SMTP_PORT
+      - SHANOIR_MAIL_SUPPLIER_BLACK_LIST
     volumes:
       - "logs:/var/log/shanoir-ng-logs"
-      - certificate-share-data:/etc/ssl/certs/java
+      - "certificate-share-data:/etc/ssl/certs/java:ro"
     networks:
       - shanoir_ng_network
     ports:
-     - "9901:9901"
-     - "9911:9911"
+      - "9901:9901"
+      - "9911:9911"
     depends_on:
-      - "database"
-      - "rabbitmq"
+      init-cert-and-logs:
+        condition: service_completed_successfully
+      database-migrations:
+        condition: service_completed_successfully
+      database:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      keycloak:
+        condition: service_started
   #
   # Studies microservice
   #
@@ -144,13 +210,20 @@ services:
       - SHANOIR_PREFIX
       - SHANOIR_URL_SCHEME
       - SHANOIR_URL_HOST
+      - SHANOIR_KEYCLOAK_URL
+      - SHANOIR_KEYCLOAK_INTERNAL_URL
       - SHANOIR_MIGRATION
+      - SHANOIR_STORAGE_TYPE
+      - S3_ENDPOINT
+      - S3_REGION
+      - S3_ACCESS_KEY_ID
+      - S3_SECRET_ACCESS_KEY
+      - S3_BUCKET_STUDIES
     volumes:
       - "logs:/var/log/shanoir-ng-logs"
       - certificate-share-data:/etc/ssl/certs/java:ro
-      - "studies-data:/var/studies-data"
-      # This is related to participants.tsv file
-      - "datasets-data:/var/datasets-data"
+      - "studies-data:/var/studies-data" # persistent
+      - "bids-data:/var/bids-data" # temporary, participants.tsv
       - "tmp:/tmp"
     networks:
       - shanoir_ng_network
@@ -158,9 +231,16 @@ services:
      - "9902:9902"
      - "9912:9912"
     depends_on:
-      - "database"
-      - "rabbitmq"
-      - "users"
+      init-cert-and-logs:
+        condition: service_completed_successfully
+      database-migrations:
+        condition: service_completed_successfully
+      database:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      users:
+        condition: service_started
   #
   # Import microservice
   #
@@ -173,6 +253,8 @@ services:
       - SHANOIR_PREFIX
       - SHANOIR_URL_SCHEME
       - SHANOIR_URL_HOST
+      - SHANOIR_KEYCLOAK_URL
+      - SHANOIR_KEYCLOAK_INTERNAL_URL
       - SHANOIR_MIGRATION
     volumes:
       - "logs:/var/log/shanoir-ng-logs"
@@ -188,9 +270,16 @@ services:
      # do not add by default, as it blocks local ShUp from using 44105
      # - "44105:44105"
     depends_on:
-      - "database"
-      - "rabbitmq"
-      - "users"
+      init-cert-and-logs:
+        condition: service_completed_successfully
+      database-migrations:
+        condition: service_completed_successfully
+      database:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      users:
+        condition: service_started
   #
   # Datasets microservice
   #
@@ -203,28 +292,53 @@ services:
       - SHANOIR_PREFIX
       - SHANOIR_URL_SCHEME
       - SHANOIR_URL_HOST
+      - SHANOIR_KEYCLOAK_URL
+      - SHANOIR_KEYCLOAK_INTERNAL_URL
       - SHANOIR_VIEWER_OHIF_URL_SCHEME
       - SHANOIR_VIEWER_OHIF_URL_HOST
       - SHANOIR_MIGRATION
+      - SHANOIR_STORAGE_TYPE
+      - S3_ENDPOINT
+      - S3_REGION
+      - S3_ACCESS_KEY_ID
+      - S3_SECRET_ACCESS_KEY
+      - S3_BUCKET_DATASETS
       - VIP_URL_SCHEME
       - VIP_URL_HOST
       - VIP_CLIENT_SECRET
+      - VIP_MAX_DOWNLOAD
+      - VIP_COMPRESSION_LEVEL
+      - SHANOIR_CONTINUANCE_HOUR
+      - SHANOIR_SHUTDOWN_HOUR
+      - SHANOIR_PACS_CONCURRENT_DOWNLOADS
+      - SHANOIR_MAIL_COPIED_EXAMINATIONS_MAX
     volumes:
       - "logs:/var/log/shanoir-ng-logs"
       - certificate-share-data:/etc/ssl/certs/java:ro
+      - "datasets-data:/var/datasets-data" # persistent
+      - "bids-data:/var/bids-data" # temporary
       - "tmp:/tmp"
-      - "datasets-data:/var/datasets-data"
     networks:
       - shanoir_ng_network
     ports:
      - "9904:9904"
      - "9914:9914"
     depends_on:
-      - "database"
-      - "rabbitmq"
-      - "users"
-      - "solr"
-
+      init-cert-and-logs:
+        condition: service_completed_successfully
+      database-migrations:
+        condition: service_completed_successfully
+      database:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      users:
+        condition: service_started
+      solr:
+        condition: service_started
+  #
+  # Preclinical microservice
+  #
   preclinical:
     container_name: "${SHANOIR_PREFIX}preclinical"
     build:
@@ -234,26 +348,43 @@ services:
       - SHANOIR_PREFIX
       - SHANOIR_URL_SCHEME
       - SHANOIR_URL_HOST
+      - SHANOIR_KEYCLOAK_URL
+      - SHANOIR_KEYCLOAK_INTERNAL_URL
       - SHANOIR_MIGRATION
+      - SHANOIR_STORAGE_TYPE
+      - S3_ENDPOINT
+      - S3_REGION
+      - S3_ACCESS_KEY_ID
+      - S3_SECRET_ACCESS_KEY
+      - S3_BUCKET_PRECLINICAL
     volumes:
       - "logs:/var/log/shanoir-ng-logs"
       - certificate-share-data:/etc/ssl/certs/java:ro
+      - "preclinical-data:/var/preclinical-data" # persistent
       - "tmp:/tmp"
-      - "extra-data:/var/extra-data"
     networks:
       - shanoir_ng_network
     ports:
      - "9905:9905"
      - "9915:9915"
     depends_on:
-      - "database"
-      - "rabbitmq"
-      - "users"
+      init-cert-and-logs:
+        condition: service_completed_successfully
+      database-migrations:
+        condition: service_completed_successfully
+      database:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      users:
+        condition: service_started
   #
-  # Nifti conversion microservice
+  # NIfTI conversion microservice
+  # Only contacted by RabbitMQ, no REST-API
   #
   nifti-conversion:
     container_name: "${SHANOIR_PREFIX}nifti-conversion"
+    platform: linux/x86_64
     build:
       context: docker-compose
       target: nifti-conversion
@@ -265,12 +396,18 @@ services:
     volumes:
       - "logs:/var/log/shanoir-ng-logs"
       - "datasets-data:/var/datasets-data"
+      # NIfTI conversion writes into BIDS-tree
+      - "bids-data:/var/bids-data" # temporary
       - "tmp:/tmp"
     networks:
       - shanoir_ng_network
-
+    depends_on:
+      import:
+        condition: service_started
+      datasets:
+        condition: service_started
   #
-  # Solr microservice for Shanoir-NG search
+  # Solr microservice for Shanoir search
   #
   solr:
     container_name: "${SHANOIR_PREFIX}solr"
@@ -292,6 +429,8 @@ services:
   ldap:
     container_name: "${SHANOIR_PREFIX}ldap"
     image: dcm4che/slapd-dcm4chee:2.6.2-27.0
+    environment:
+      LDAP_INIT_CMDS: /etc/openldap/configure.sh /opt/shanoir/ldap-first-start.sh
     logging:
       driver: json-file
       options:
@@ -304,6 +443,7 @@ services:
     volumes:
       - "dcm4chee-ldap-data:/var/lib/openldap/openldap-data"
       - "dcm4chee-sldap-data:/etc/openldap/slapd.d"
+      - "./docker-compose/dcm4chee/ldap-first-start.sh:/opt/shanoir/ldap-first-start.sh:ro"
   dcm4chee-database:
     container_name: "${SHANOIR_PREFIX}dcm4chee-database"
     image: dcm4che/postgres-dcm4chee:14.4-27
@@ -358,14 +498,24 @@ services:
       - SHANOIR_URL_HOST
       - SHANOIR_VIEWER_OHIF_URL_SCHEME
       - SHANOIR_VIEWER_OHIF_URL_HOST
+      - SHANOIR_VIEWER_VIDEPE_URL_SCHEME
+      - SHANOIR_VIEWER_VIDEPE_URL_HOST
+      - SHANOIR_VIEWER_OHIF_INTERACTION_NUM_REQUESTS
+      - SHANOIR_VIEWER_OHIF_THUMBNAIL_NUM_REQUESTS
+      - SHANOIR_VIEWER_OHIF_PREFETCH_NUM_REQUESTS
       - SHANOIR_X_FORWARDED
       - SHANOIR_INSTANCE_NAME
       - SHANOIR_INSTANCE_COLOR
       - SHANOIR_CERTIFICATE_PEM_CRT
       - SHANOIR_CERTIFICATE_PEM_KEY
+      - SHANOIR_KEYCLOAK_URL
       - SHANOIR_KEYCLOAK_ADAPTER_MODE
+      - SHANOIR_KEYCLOAK_API
       - VIP_URL_SCHEME
       - VIP_URL_HOST
+      - SHANOIR_DPO_EMAIL
+      - SHANOIR_CONTACT_EMAIL
+      - SHANOIR_MAIL_SUPPLIER_BLACK_LIST
     volumes:
       - "logs:/var/log/nginx"
       - certificate-share-data:/opt/ssl:ro
@@ -374,24 +524,43 @@ services:
     ports:
      - "443:443"
     depends_on:
+      - "init-cert-and-logs"
       - "users"
       - "studies"
       - "import"
       - "datasets"
       - "preclinical"
 
+  bids-validator:
+    container_name: "${SHANOIR_PREFIX}bids-validator"
+    build:
+      context: docker-compose
+      target: bids-validator
+    environment:
+      - AMQP_URL=amqp://guest:guest@rabbitmq:5672/
+      - IN_QUEUE=bids.validate
+      - OUT_QUEUE=bids.validated
+      - DATA_ROOT=/var/bids-data
+    volumes:
+      - "bids-data:/var/bids-data" # temporary
+    depends_on:
+      - rabbitmq
+    networks:
+      - shanoir_ng_network
+
 volumes:
   keycloak-database-data:
   rabbitmq-data:
   database-data:
-  datasets-data:
-  extra-data:
   studies-data:
+  datasets-data:
+  preclinical-data:
   dcm4chee-ldap-data:
   dcm4chee-sldap-data:
   dcm4chee-database-data:
   dcm4chee-arc-wildfly-data:
   dcm4chee-arc-storage-data:
+  bids-data:
   solr-data:
   certificate-share-data:
   tmp:

@@ -20,11 +20,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.shanoir.ng.dataset.security.DatasetSecurityService;
+import org.shanoir.ng.datasetacquisition.repository.DatasetAcquisitionRepository;
 import org.shanoir.ng.datasetacquisition.service.DatasetAcquisitionService;
 import org.shanoir.ng.download.WADODownloaderService;
 import org.shanoir.ng.importer.service.DicomImporterService;
@@ -32,21 +34,22 @@ import org.shanoir.ng.importer.service.DicomSEGAndSRImporterService;
 import org.shanoir.ng.shared.exception.EntityNotFoundException;
 import org.shanoir.ng.shared.exception.MicroServiceCommunicationException;
 import org.shanoir.ng.shared.validation.FindByRepository;
+import org.shanoir.ng.shared.validation.UniqueConstraintManager;
 import org.shanoir.ng.solr.service.SolrService;
 import org.shanoir.ng.studycard.controler.StudyCardApiController;
+import org.shanoir.ng.studycard.model.QualityCard;
 import org.shanoir.ng.studycard.model.StudyCard;
-import org.shanoir.ng.studycard.service.CardsProcessingService;
-import org.shanoir.ng.studycard.service.QualityCardService;
+import org.shanoir.ng.studycard.repository.StudyCardRepository;
 import org.shanoir.ng.studycard.service.StudyCardService;
-import org.shanoir.ng.studycard.service.StudyCardUniqueConstraintManager;
 import org.shanoir.ng.utils.ModelsUtil;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.oauth2.server.resource.autoconfigure.servlet.OAuth2ResourceServerAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
@@ -60,7 +63,9 @@ import com.google.gson.GsonBuilder;
  *
  */
 
-@WebMvcTest(controllers = {StudyCardApiController.class, StudyCardUniqueConstraintManager.class})
+@WebMvcTest(controllers = {StudyCardApiController.class, UniqueConstraintManager.class},
+        excludeAutoConfiguration = {OAuth2ResourceServerAutoConfiguration.class
+        })
 @AutoConfigureMockMvc(addFilters = false)
 @ActiveProfiles("test")
 public class StudyCardApiControllerTest {
@@ -73,34 +78,37 @@ public class StudyCardApiControllerTest {
     @Autowired
     private MockMvc mvc;
 
-    @MockBean
+    @MockitoBean
     private StudyCardService studyCardServiceMock;
 
-    @MockBean
-    private QualityCardService qualityCardServiceMock;
+    @MockitoBean
+    private StudyCardRepository repositoryMock;
 
-    @MockBean
-    private CardsProcessingService studyCardProcessingServiceMock;
-
-    @MockBean
+    @MockitoBean
     private DicomSEGAndSRImporterService dicomSEGAndSRImporterService;
 
-    @MockBean
+    @MockitoBean
     private DicomImporterService dicomImporterService;
 
-    @MockBean
+    @MockitoBean
     private DatasetAcquisitionService datasetAcquisitionServiceMock;
 
-    @MockBean
+    @MockitoBean
+    private DatasetAcquisitionRepository acquisitionRepositoryMock;
+
+    @MockitoBean
     private WADODownloaderService downloaderMock;
 
-    @MockBean
+    @MockitoBean
     private FindByRepository<StudyCard> findByRepositoryMock;
 
-    @MockBean(name = "datasetSecurityService")
+    @MockitoBean
+    private FindByRepository<QualityCard> qualityCardFindByRepositoryMock;
+
+    @MockitoBean(name = "datasetSecurityService")
     private DatasetSecurityService datasetSecurityService;
 
-    @MockBean
+    @MockitoBean
     private SolrService solrService;
 
     @BeforeEach
@@ -108,12 +116,12 @@ public class StudyCardApiControllerTest {
         gson = new GsonBuilder().setDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").create();
         StudyCard studyCardMock = new StudyCard();
         studyCardMock.setId(1L);
-        doNothing().when(studyCardServiceMock).deleteById(1L);
-        given(studyCardServiceMock.findAll()).willReturn(Arrays.asList(studyCardMock));
-        given(studyCardServiceMock.findById(1L)).willReturn(studyCardMock);
-        given(studyCardServiceMock.save(Mockito.mock(StudyCard.class))).willReturn(new StudyCard());
+        doNothing().when(repositoryMock).deleteById(1L);
+        given(repositoryMock.findAll()).willReturn(Arrays.asList(studyCardMock));
+        given(repositoryMock.findById(1L)).willReturn(Optional.of(studyCardMock));
+        given(repositoryMock.save(Mockito.mock(StudyCard.class))).willReturn(new StudyCard());
         given(findByRepositoryMock.findBy(Mockito.anyString(), Mockito.any(), Mockito.any())).willReturn(new ArrayList<StudyCard>());
-        given(datasetSecurityService.filterCardList(Mockito.any(), Mockito.anyString())).willReturn(true);
+        given(datasetSecurityService.filterStudyCardList(Mockito.any(), Mockito.anyString())).willReturn(true);
         given(datasetSecurityService.hasRightOnStudy(Mockito.any(), Mockito.anyString())).willReturn(true);
     }
 

@@ -14,7 +14,7 @@
 
 import { Injectable } from '@angular/core';
 import { HttpResponse, HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 
 import { Examination } from '../../../examinations/shared/examination.model';
 import * as AppUtils from '../../../utils/app.utils';
@@ -33,26 +33,19 @@ export class AnimalExaminationService extends EntityService<Examination>{
     getEntityInstance() { return new Examination(); }
 
     getPage(pageable: Pageable): Promise<Page<Examination>> {
-        return this.http.get<Page<Examination>>(
+        return firstValueFrom(this.http.get<Page<Examination>>(
             AppUtils.BACKEND_API_EXAMINATION_PRECLINICAL_URL+'/1', 
             { 'params': pageable.toParams() }
-        ).toPromise();
+        ));
     }
 
     getBrukerArchive(examinationId): Promise<HttpResponse<Blob>> {
-        return this.http.get(
+        return firstValueFrom(this.http.get(
             AppUtils.BACKEND_API_EXAMINATION_PRECLINICAL_URL+'/examinationId/' + examinationId  + '/export',
             { observe: 'response', responseType: 'blob' }
-        ).toPromise();
+        ));
     }
     
-    postFile(fileToUpload: File, examId: number): Observable<any> {
-        const endpoint = this.API_URL + '/extra-data-upload/' + examId;
-        const formData: FormData = new FormData();
-        formData.append('file', fileToUpload, fileToUpload.name);
-        return this.http.post<any>(endpoint, formData);
-    }
-
     public stringify(entity: Examination) {
         const dto = new ExaminationDTO(entity);
         return JSON.stringify(dto, this.customReplacer);

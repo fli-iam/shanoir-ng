@@ -36,11 +36,8 @@ import org.dcm4che3.data.VR;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
-import org.mockito.Spy;
 import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.mr.MrDatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.repository.DatasetAcquisitionRepository;
@@ -53,76 +50,85 @@ import org.shanoir.ng.importer.dto.Dataset;
 import org.shanoir.ng.importer.dto.DatasetFile;
 import org.shanoir.ng.importer.dto.ExpressionFormat;
 import org.shanoir.ng.importer.dto.ImportJob;
-import org.shanoir.ng.importer.dto.Patient;
 import org.shanoir.ng.importer.dto.Serie;
-import org.shanoir.ng.importer.dto.Study;
 import org.shanoir.ng.importer.service.DatasetAcquisitionContext;
+import org.shanoir.ng.importer.service.DatasetsImportStatusService;
 import org.shanoir.ng.importer.service.DicomPersisterService;
 import org.shanoir.ng.importer.service.ImporterMailService;
 import org.shanoir.ng.importer.service.ImporterService;
-import org.shanoir.ng.importer.service.QualityService;
 import org.shanoir.ng.shared.event.ShanoirEvent;
 import org.shanoir.ng.shared.event.ShanoirEventService;
 import org.shanoir.ng.shared.quality.QualityTag;
 import org.shanoir.ng.shared.service.SubjectService;
 import org.shanoir.ng.study.rights.StudyUserRightsRepository;
+import org.shanoir.ng.study.rights.ampq.RabbitMqStudyUserService;
 import org.shanoir.ng.studycard.dto.QualityCardResult;
 import org.shanoir.ng.studycard.dto.QualityCardResultEntry;
-import org.shanoir.ng.studycard.model.ExaminationData;
 import org.shanoir.ng.studycard.model.QualityCard;
+import org.shanoir.ng.studycard.repository.QualityCardRepository;
 import org.shanoir.ng.studycard.service.QualityCardService;
 import org.shanoir.ng.utils.Utils;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest
 @ActiveProfiles("test")
 public class ImporterServiceTest {
 
-    @InjectMocks
-    @Spy
+    @Autowired
     private ImporterService service = new ImporterService();
 
-    @Mock
+    @MockitoBean
     private ExaminationService examinationService;
 
-    @Mock
+    @MockitoBean
     private ExaminationRepository examinationRepository;
 
-    @Mock
+    @MockitoBean
     private DatasetAcquisitionContext datasetAcquisitionContext;
 
-    @Mock
+    @MockitoBean
     private DatasetAcquisitionService datasetAcquisitionService;
 
-    @Mock
+    @MockitoBean
     private DicomPersisterService dicomPersisterService;
 
-    @Mock
+    @MockitoBean
     private DicomProcessing dicomProcessing;
 
-    @Mock
+    @MockitoBean
     private ShanoirEventService taskService;
 
-    @Mock
+    @MockitoBean
     private StudyUserRightsRepository studyUserRightRepo;
 
-    @Mock
+    @MockitoBean
+    private QualityCardRepository qualityCardRepository;
+
+    @MockitoBean
     private QualityCardService qualityCardService;
 
-    @Mock
-    private QualityService qualityService;
-
-    @Mock
+    @MockitoBean
     private DatasetAcquisitionRepository datasetAcquisitionRepository;
 
-    @Mock
+    @MockitoBean
     private ImporterMailService importerServiceMail;
 
-    @Mock
+    @MockitoBean
     private SubjectService subjectService;
+
+    @MockitoBean
+    private DatasetsImportStatusService datasetsImportStatusService;
+
+    @MockitoBean
+    private ConnectionFactory connectionFactory;
+
+    @MockitoBean
+    private RabbitMqStudyUserService rabbitMqStudyUserService;
 
     private Examination exam;
 
@@ -138,10 +144,6 @@ public class ImporterServiceTest {
     @WithMockKeycloakUser(id = 3, username = "jlouis", authorities = { "ROLE_ADMIN" })
     public void createAllDatasetAcquisition() throws Exception {
         // GIVEN an importJob with series and patients
-        List<Patient> patients = new ArrayList<Patient>();
-        Patient patient = new Patient();
-        List<Study> studies = new ArrayList<Study>();
-        Study study = new Study();
         List<Serie> series = new ArrayList<Serie>();
         Serie serie = new Serie();
         serie.setSelected(Boolean.TRUE);
@@ -162,13 +164,9 @@ public class ImporterServiceTest {
         serie.setDatasets(datasets);
         serie.setIsEnhanced(Boolean.FALSE);
         series.add(serie);
-        study.setSeries(series);
-        studies.add(study);
-        patient.setStudies(studies);
-        patients.add(patient);
 
         ImportJob importJob = new ImportJob();
-        importJob.setPatients(patients);
+        importJob.setSeries(series);
         importJob.setArchive("/tmp/bruker/convert/brucker/blabla.zip");
         importJob.setExaminationId(Long.valueOf(2));
         importJob.setSubjectName("subjectName");
@@ -187,10 +185,11 @@ public class ImporterServiceTest {
         examination.setSubject(subject);
         examination.setStudy(new org.shanoir.ng.shared.model.Study());
         examination.getStudy().setId(1L);
-        examination.getStudy().setSubjectStudyList(new ArrayList<>());
+        examination.getStudy().setSubjectList(new ArrayList<>());
         DatasetAcquisition datasetAcq = new MrDatasetAcquisition();
-
-        ExaminationData examData = new ExaminationData(examination);
+        org.shanoir.ng.dataset.modality.GenericDataset createdDataset = new org.shanoir.ng.dataset.modality.GenericDataset();
+        createdDataset.setId(100L);
+        datasetAcq.setDatasets(Utils.toList(createdDataset));
 
         QualityCardResult qualityResult = new QualityCardResult();
         QualityCardResultEntry entry = new QualityCardResultEntry();
@@ -202,6 +201,9 @@ public class ImporterServiceTest {
         attributes.setString(Tag.StudyInstanceUID, VR.UI, "123412341234");
         acquisitionAttributes.addDatasetAttributes("1", attributes);
 
+        QualityCard qualityCard = new QualityCard();
+        qualityCard.setId(1L);
+
         try (MockedStatic<DicomProcessing> dicomProcessingMock = Mockito.mockStatic(DicomProcessing.class)) {
             dicomProcessingMock
                     .when(() -> DicomProcessing.getDicomAcquisitionAttributes(serie))
@@ -209,13 +211,15 @@ public class ImporterServiceTest {
             when(datasetAcquisitionContext.generateDeepDatasetAcquisitionForSerie(Mockito.eq(importJob.getUsername()), Mockito.eq(examination.getSubject().getId()), Mockito.eq(serie), Mockito.eq(0), Mockito.any())).thenReturn(datasetAcq);
             when(studyUserRightRepo.findByStudyId(importJob.getStudyId())).thenReturn(Collections.emptyList());
             when(examinationRepository.findById(importJob.getExaminationId())).thenReturn(Optional.of(examination));
-            when(qualityCardService.findByStudy(examination.getStudyId())).thenReturn(Utils.toList(new QualityCard())); // TODO perform quality card tests
-            when(qualityService.checkQuality(Mockito.eq(examData), Mockito.eq(importJob), any())).thenReturn(qualityResult);
-            when(qualityService.retrieveQualityCardResult(importJob)).thenReturn(qualityResult);
+            when(qualityCardRepository.findByStudyId(examination.getStudyId())).thenReturn(Utils.toList(qualityCard)); // TODO perform quality card tests
+            when(qualityCardService.checkQuality(Mockito.eq(datasetAcq), Mockito.eq(acquisitionAttributes), Mockito.eq(Utils.toList(qualityCard)))).thenReturn(qualityResult);
+            when(datasetAcquisitionService.createAll(any())).thenReturn(Utils.toList(datasetAcq));
+            when(examinationRepository.findByIdWithAcquisitions(examination.getId())).thenReturn(Optional.of(examination));
 
             // WHEN we treat this importjob
-            assertNotNull(qualityResult);
             service.createAllDatasetAcquisition(importJob, 1L);
+
+            assertNotNull(qualityResult);
 
             ArgumentCaptor<ShanoirEvent> argument = ArgumentCaptor.forClass(ShanoirEvent.class);
             Mockito.verify(taskService, Mockito.times(4)).publishEvent(argument.capture());
@@ -225,7 +229,7 @@ public class ImporterServiceTest {
             assertTrue(task.getStatus() == 1);
             // NOTE: This test is important as we use the message to send an mail to study admin further.
             // PLEASE do not change sucess message OR change it accordingly in emailServiceImpl.
-            assertEquals("[studyName (n°1)] Successfully created datasets for subject [subjectName] in examination [2]", task.getMessage());
+            assertEquals("[studyName (n°1)] Successfully created 1 dataset(s) for subject [subjectName] in examination [2]", task.getMessage());
 
             // THEN datasets are created
             // Check what we save at the end

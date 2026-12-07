@@ -15,15 +15,17 @@
 package org.shanoir.ng.study.security;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
-import java.util.ListIterator;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.shanoir.ng.shared.core.model.IdName;
 import org.shanoir.ng.shared.exception.EntityNotFoundException;
 import org.shanoir.ng.shared.security.rights.StudyUserRight;
+import org.shanoir.ng.study.dto.CopyData;
 import org.shanoir.ng.study.dto.StudyDTO;
 import org.shanoir.ng.study.dua.DataUserAgreement;
 import org.shanoir.ng.study.dua.DataUserAgreementRepository;
@@ -35,8 +37,6 @@ import org.shanoir.ng.subject.dto.SimpleSubjectDTO;
 import org.shanoir.ng.subject.dto.SubjectDTO;
 import org.shanoir.ng.subject.model.Subject;
 import org.shanoir.ng.subject.repository.SubjectRepository;
-import org.shanoir.ng.subjectstudy.dto.SubjectStudyDTO;
-import org.shanoir.ng.subjectstudy.model.SubjectStudy;
 import org.shanoir.ng.tag.model.StudyTag;
 import org.shanoir.ng.tag.repository.StudyTagRepository;
 import org.shanoir.ng.utils.KeycloakUtil;
@@ -45,7 +45,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 
 @Service
 public class StudySecurityService {
@@ -90,10 +89,10 @@ public class StudySecurityService {
      * Check that the connected user has any of the given rights for the given study.
      *
      * @param studyId the study id
-     * @param rightStr the right
+     * @param rightStrs the rights
      * @return true or false
      */
-    public boolean hasAnyRightOnStudy(Long studyId, List<String> rightStrs) throws EntityNotFoundException {
+    public boolean hasAnyRightOnStudy(Long studyId, String... rightStrs) throws EntityNotFoundException {
         if (KeycloakUtil.getTokenRoles().contains("ROLE_ADMIN")) {
             return true;
         }
@@ -104,7 +103,7 @@ public class StudySecurityService {
         if (study == null) {
             throw new EntityNotFoundException("Cannot find study with id " + studyId);
         }
-        List<StudyUserRight> rights = rightStrs.stream().map(str -> StudyUserRight.valueOf(str)).collect(Collectors.toList());
+        List<StudyUserRight> rights = Arrays.stream(rightStrs).map(str -> StudyUserRight.valueOf(str)).collect(Collectors.toList());
         return hasAnyPrivilege(study, rights);
     }
 
@@ -124,7 +123,32 @@ public class StudySecurityService {
         return founded != null
                 && founded.getStudyUserRights() != null
                 && !founded.getStudyUserRights().isEmpty()
-                && founded.isConfirmed();
+                && founded.canAccessStudy();
+    }
+
+    /**
+     * Restrict the centers of a study to the ones the connected user can access:
+     * admins and members without center restriction see them all.
+     * Access to the study itself must be checked beforehand.
+     *
+     * @param studyId the study id
+     * @param centers the centers of the study
+     * @param idGetter gives the center id of an element
+     * @return the accessible centers
+     */
+    public <T> List<T> filterAccessibleCenters(Long studyId, List<T> centers, Function<T, Long> idGetter) {
+        if (KeycloakUtil.getTokenRoles().contains("ROLE_ADMIN")) {
+            return centers;
+        }
+        StudyUser studyUser = studyUserRepository.findByUserIdAndStudy_Id(KeycloakUtil.getTokenUserId(), studyId);
+        if (studyUser == null || !studyUser.canAccessStudy()) {
+            return new ArrayList<>();
+        }
+        List<Long> centerIds = studyUser.getCenterIds();
+        if (centerIds.isEmpty()) {
+            return centers;
+        }
+        return centers.stream().filter(center -> centerIds.contains(idGetter.apply(center))).collect(Collectors.toList());
     }
 
     public boolean hasRightOnStudyTag(Long id, String rightStr) throws EntityNotFoundException {
@@ -175,7 +199,7 @@ public class StudySecurityService {
         StudyUserRight right = StudyUserRight.valueOf(rightStr);
         List<StudyUser> studyUsers = studyUserRepository.findByUserId(KeycloakUtil.getTokenUserId());
         for (StudyUser su : studyUsers) {
-            if (su.getStudyUserRights().contains(right) && su.isConfirmed()) {
+            if (su.getStudyUserRights().contains(right) && su.canAccessStudy()) {
                 return true;
             }
         }
@@ -217,49 +241,34 @@ public class StudySecurityService {
     }
 
     /**
-     * Check that the connected user has the given right in at least one study to
-     * which the subject participates.
+     * Check that the connected user has the given right on the study of the subject.
+     * The subject is read from the database, so the id can come from the user API.
      *
      * @param subjectId
      *            the subject id
      * @param rightStr
      *            the right
-     * @return true or false
-     * @throws EntityNotFoundException
+     * @return true or false, false when no subject has this id
      */
-    public boolean hasRightOnSubjectForOneStudy(Long subjectId, String rightStr) {
+    public boolean hasRightOnSubject(Long subjectId, String rightStr) {
         Subject subject = subjectRepository.findById(subjectId).orElse(null);
         if (subject == null) {
             LOG.error("Subject not found with id: " + subjectId);
             return false;
         }
         StudyUserRight right = StudyUserRight.valueOf(rightStr);
-        if (subject.getStudy() != null) {
-            if (hasPrivilege(subject.getStudy(), right)) {
-                return true;
-            }
-        }
-        // @todo: remove later usage of subject study list
-        if (subject.getSubjectStudyList() == null) {
-            return false;
-        }
-        for (SubjectStudy subjectStudy : subject.getSubjectStudyList()) {
-            if (hasPrivilege(subjectStudy.getStudy(), right)) {
-                return true;
-            }
-        }
-        return false;
+        return subject.getStudy() != null && hasPrivilege(subject.getStudy(), right);
     }
 
-    public boolean hasRightOnSubjectForOneStudy(Subject subject, String rightStr) {
-        return hasRightOnSubjectForOneStudy(subject.getId(), rightStr);
+    public boolean hasRightOnSubject(Subject subject, String rightStr) {
+        return subject != null && hasRightOnSubject(subject.getId(), rightStr);
     }
 
     /**
      * Check that the connected user has the given right for every subject
      *
-     * @param subjectId
-     *            the subject id
+     * @param subjectDTOs
+     *            the subjects
      * @param rightStr
      *            the right
      * @return true or false
@@ -271,68 +280,33 @@ public class StudySecurityService {
         for (SimpleSubjectDTO dto : subjectDTOs) {
             subjectIds.add(dto.getId());
         }
-        List<Subject> subjects = Utils.toList(subjectRepository.findAllById(subjectIds));
-        if (subjects == null || subjects.isEmpty()) {
-            return true;
-        }
-        for (Subject subject : subjects) {
-            boolean hasRight = false;
-            StudyUserRight right = StudyUserRight.valueOf(rightStr);
-            if (subject.getStudy() != null) {
-                if (hasPrivilege(subject.getStudy(), right)) {
-                    hasRight = true;
-                }
-            // @todo: remove later usage of subject study list
-            } else if (subject.getSubjectStudyList() == null) {
-                return false;
-            }
-            for (SubjectStudy subjectStudy : subject.getSubjectStudyList()) {
-                if (hasPrivilege(subjectStudy.getStudy(), right)) {
-                    hasRight = true;
-                }
-            }
-            if (!hasRight) return false;
-        }
-        return true;
+        return hasRightOnSubjects(subjectIds, rightStr);
     }
 
     /**
-     * Check that the connected user has the given right in every study to which the
-     * subject participates.
-     *
-     * @param subjectId
-     *            the subject id
+     * Check that the connected user has the given right for every subject
+     * @param subjectIds
      * @param rightStr
-     *            the right
-     * @return true or false
+     * @return
      * @throws EntityNotFoundException
      */
-    public boolean hasRightOnSubjectForEveryStudy(Long subjectId, String rightStr) throws EntityNotFoundException {
-        Subject subject = subjectRepository.findById(subjectId).orElse(null);
-        if (subject == null) {
-            throw new EntityNotFoundException("Subject not found with id: " + subjectId);
+    public boolean hasRightOnSubjects(List<Long> subjectIds, String rightStr) throws EntityNotFoundException {
+        List<Long> studyIds = Utils.toList(studyRepository.findStudyIdsBySubjectIds(subjectIds));
+        if (studyIds == null || studyIds.isEmpty()) {
+            return true;
         }
+        List<StudyUser> studyUserList = new ArrayList<>();
+        for (Long studyId : studyIds) {
+            studyUserList.addAll(studyUserRepository.findByStudy_Id(studyId));
+        }
+
         StudyUserRight right = StudyUserRight.valueOf(rightStr);
-        if (subject.getStudy() != null) {
-            // As the subject is already from the database, study object is valid
-            if (!hasPrivilege(subject.getStudy(), right)) {
-                return false;
-            }
-        // @todo: remove later usage of subject study list
-        } else {
-            for (SubjectStudy subjectStudy : subject.getSubjectStudyList()) {
-                // As the subject is already from the database, study object is valid
-                if (!hasPrivilege(subjectStudy.getStudy(), right)) {
-                    return false;
-                }
-            }
-        }
-        return true;
+        return !studyUserList.isEmpty() && hasPrivilege(studyUserList, right);
     }
 
     /**
-     * Check that the connected user has the given right in at least one study to
-     * which the subject participates. ! ATTENTION ! This method is meant to be used
+     * Check that the connected user has the given right on the study of the subject,
+     * without reading the subject again. ! ATTENTION ! This method is meant to be used
      * with a trusted Subject, meaning it should not be used with a Subject object
      * that comes from the user API but most likely from a Subject coming from the
      * database.
@@ -342,22 +316,12 @@ public class StudySecurityService {
      * @param rightStr
      * @return true or false
      */
-    public boolean hasRightOnTrustedSubjectForOneStudy(Subject subject, String rightStr) {
+    public boolean hasRightOnTrustedSubject(Subject subject, String rightStr) {
         if (subject == null || rightStr == null) {
             return false;
         }
         StudyUserRight right = StudyUserRight.valueOf(rightStr);
-        if (subject.getStudy() != null) {
-            return hasPrivilegeOnStudy(subject.getStudy().getId(), right);
-        }
-        // @todo: remove later usage of subject study list
-        if (subject.getSubjectStudyList() != null) {
-            return subject.getSubjectStudyList().stream()
-                    .map(SubjectStudy::getStudy)
-                    .map(Study::getId)
-                    .allMatch(studyId -> hasPrivilegeOnStudy(studyId, right));
-        }
-        return false;
+        return subject.getStudy() != null && hasPrivilegeOnStudy(subject.getStudy().getId(), right);
     }
 
     /**
@@ -375,39 +339,17 @@ public class StudySecurityService {
     }
 
     /**
-     * Check that the connected user has the given right in all studies to
-     * which the subject participates. ! ATTENTION ! This method is meant to be used
-     * with a trusted Subject, meaning it should not be used with a Subject object
-     * that comes from the user API but most likely from a Subject coming from the
-     * database.
+     * Check that the connected user has the given right on the study of the subject.
+     * The subject is read from the database, so the DTO can come from the user API.
      *
      * @param subjectDto
-     *            the subject id
+     *            the subject
      * @param rightStr
-     * @return true or false
+     *            the right
+     * @return true or false, false when no subject has this id
      */
-    public boolean hasRightOnSubjectForEveryStudies(SubjectDTO subjectDto, String rightStr) {
-        boolean res = false;
-        Subject subject = subjectRepository.findById(subjectDto.getId()).orElse(null);
-        StudyUserRight right = StudyUserRight.valueOf(rightStr);
-        List<Long> toRemove = new ArrayList<>();
-        if (subjectDto != null && subjectDto.getSubjectStudyList() != null) {
-            for (SubjectStudy subjectStudy : subject.getSubjectStudyList()) {
-                if (hasPrivilege(subjectStudy.getStudy(), right)) {
-                    res = true;
-                } else {
-                    toRemove.add(subjectStudy.getId());
-                }
-            }
-            ListIterator<SubjectStudyDTO> iter = subjectDto.getSubjectStudyList().listIterator();
-            while (iter.hasNext()) {
-                if (toRemove.contains(iter.next().getId())) {
-                    iter.remove();
-                }
-            }
-            return res;
-        }
-        return false;
+    public boolean hasRightOnSubject(SubjectDTO subjectDto, String rightStr) {
+        return subjectDto != null && hasRightOnSubject(subjectDto.getId(), rightStr);
     }
 
     /**
@@ -428,7 +370,7 @@ public class StudySecurityService {
             map.put(dto.getId(), dto);
         }
         for (Subject subject : subjectRepository.findAllById(new ArrayList<>(map.keySet()))) {
-            if (hasRightOnTrustedSubjectForOneStudy(subject, rightStr)) {
+            if (hasRightOnTrustedSubject(subject, rightStr)) {
                 newList.add(map.get(subject.getId()));
             }
         }
@@ -454,7 +396,7 @@ public class StudySecurityService {
             map.put(dto.getId(), dto);
         }
         for (Subject subject : subjectRepository.findAllById(new ArrayList<>(map.keySet()))) {
-            if (hasRightOnTrustedSubjectForOneStudy(subject, rightStr)) {
+            if (hasRightOnTrustedSubject(subject, rightStr)) {
                 newList.add(map.get(subject.getId()));
             }
         }
@@ -480,7 +422,7 @@ public class StudySecurityService {
             map.put(dto.getId(), dto);
         }
         for (Subject subject : subjectRepository.findAllById(new ArrayList<>(map.keySet()))) {
-            if (hasRightOnTrustedSubjectForOneStudy(subject, rightStr)) {
+            if (hasRightOnTrustedSubject(subject, rightStr)) {
                 newList.add(map.get(subject.getId()));
             }
         }
@@ -560,7 +502,7 @@ public class StudySecurityService {
      */
     public boolean studyUsersMatchStudy(Study study) {
         for (StudyUser su : study.getStudyUserList()) {
-            if (su.getStudy() != null && su.getStudy().getId() != null && su.getStudy().getId() != study.getId())
+            if (su.getStudy() != null && su.getStudy().getId() != null && !su.getStudy().getId().equals(study.getId()))
                 return false;
         }
         return true;
@@ -629,27 +571,25 @@ public class StudySecurityService {
         if (studyUser == null) {
             return false;
         }
-        return studyUser.getStudyUserRights() != null && studyUser.getStudyUserRights().contains(neededRight) && studyUser.isConfirmed();
+        return studyUser.getStudyUserRights() != null && studyUser.getStudyUserRights().contains(neededRight) && studyUser.canAccessStudy();
     }
 
     /**
-     * Filters the centers based on study user limitation.
-     * @param centers
-     * @param studyId
-     * @return
+     * Check that the connected user has the given right for the copy operation.
+     *
+     * @param copyData the data to copy
+     * @return true or false
      */
-    public boolean filterCenters(List<IdName> centers, Long studyId) {
-        Long userId = KeycloakUtil.getTokenUserId();
-
-        StudyUser su = studyUserRepository.findByUserIdAndStudy_Id(userId, studyId);
-        if (su == null || userId == null) {
+    public boolean hasRightOnCopy(CopyData copyData) throws EntityNotFoundException {
+        // rights on datasets are checked in the dataset microservice as this ms does not have access to datasets
+        if (copyData == null || copyData.getTargetStudyId() == null) {
+            return false;
+        } else if (!hasRightOnStudy(copyData.getTargetStudyId(), StudyUserRight.CAN_IMPORT.name())) {
+            return false;
+        } else if (!hasRightOnSubjects(copyData.getSubjectIds(), StudyUserRight.CAN_IMPORT.name())) {
             return false;
         }
-        if (CollectionUtils.isEmpty(su.getCenters())) {
-            return true;
-        }
-        // Filter only allowed centers.
-        centers.removeIf(center -> !su.getCenterIds().contains(center.getId()));
+        // Can not check datasets as they are not stored in this microservice
         return true;
     }
 

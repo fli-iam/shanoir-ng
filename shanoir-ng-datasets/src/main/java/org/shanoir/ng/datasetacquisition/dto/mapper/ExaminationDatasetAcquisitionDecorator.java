@@ -25,7 +25,7 @@ import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.bids.BidsDatasetAcquisition;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.CollectionUtils;
-import org.springframework.util.StringUtils;
+import org.springframework.util.ObjectUtils;
 
 /**
  * Decorator for dataset acquisitions mapper.
@@ -39,19 +39,6 @@ public abstract class ExaminationDatasetAcquisitionDecorator implements Examinat
     private ExaminationDatasetAcquisitionMapper delegate;
 
     @Override
-    public List<ExaminationDatasetAcquisitionDTO> datasetAcquisitionsToExaminationDatasetAcquisitionDTOs(
-            final List<DatasetAcquisition> datasetAcquisitions) {
-        if (datasetAcquisitions == null) {
-            return null;
-        }
-        final List<ExaminationDatasetAcquisitionDTO> datasetAcquisitionDTOs = new ArrayList<>();
-        for (DatasetAcquisition datasetAcquisition : datasetAcquisitions) {
-            datasetAcquisitionDTOs.add(datasetAcquisitionToExaminationDatasetAcquisitionDTO(datasetAcquisition));
-        }
-        return datasetAcquisitionDTOs;
-    }
-
-    @Override
     public ExaminationDatasetAcquisitionDTO datasetAcquisitionToExaminationDatasetAcquisitionDTO(
             final DatasetAcquisition datasetAcquisition) {
         final ExaminationDatasetAcquisitionDTO datasetAcquisitionDTO = delegate
@@ -60,6 +47,19 @@ public abstract class ExaminationDatasetAcquisitionDecorator implements Examinat
         datasetAcquisitionDTO.setStudyId(datasetAcquisition.getExamination().getStudyId());
         datasetAcquisitionDTO.setExaminationId(datasetAcquisition.getExamination().getId());
         return datasetAcquisitionDTO;
+    }
+
+    @Override
+    public List<ExaminationDatasetAcquisitionDTO> datasetAcquisitionsToExaminationDatasetAcquisitionDTOs(
+            final List<DatasetAcquisition> datasetAcquisitions) {
+        if (datasetAcquisitions == null) {
+            return null;
+        }
+        final List<ExaminationDatasetAcquisitionDTO> list = new ArrayList<>(datasetAcquisitions.size());
+        for (final DatasetAcquisition datasetAcquisition : datasetAcquisitions) {
+            list.add(datasetAcquisitionToExaminationDatasetAcquisitionDTO(datasetAcquisition));
+        }
+        return list;
     }
 
     /**
@@ -74,8 +74,7 @@ public abstract class ExaminationDatasetAcquisitionDecorator implements Examinat
         final StringBuilder result = new StringBuilder();
         final List<String> datasetNameSet = new ArrayList<>();
         final List<String> datasetCommentSet = new ArrayList<>();
-        if (datasetAcquisition instanceof BidsDatasetAcquisition) {
-            BidsDatasetAcquisition bidsDataAcq = (BidsDatasetAcquisition) datasetAcquisition;
+        if (datasetAcquisition instanceof BidsDatasetAcquisition bidsDataAcq) {
             if (!CollectionUtils.isEmpty(bidsDataAcq.getDatasets())) {
                 datasetNameSet.add(((BidsDataset) bidsDataAcq.getDatasets().get(0)).getBidsDataType());
             }
@@ -83,7 +82,7 @@ public abstract class ExaminationDatasetAcquisitionDecorator implements Examinat
             for (final Dataset dataset : datasetAcquisition.getDatasets()) {
                 if (!DatasetType.MEASUREMENT.equals(dataset.getType())) {
                     final String datasetName = dataset.getName();
-                    if (!StringUtils.isEmpty(datasetName) && !datasetNameSet.contains(datasetName)) {
+                    if (!ObjectUtils.isEmpty(datasetName) && !datasetNameSet.contains(datasetName)) {
                         datasetNameSet.add(datasetName);
                     }
                     String datasetComment = null;
@@ -92,7 +91,7 @@ public abstract class ExaminationDatasetAcquisitionDecorator implements Examinat
                     } else if (dataset.getOriginMetadata() != null && dataset.getOriginMetadata().getComment() != null) {
                         datasetComment = dataset.getOriginMetadata().getComment();
                     }
-                    if (!StringUtils.isEmpty(datasetComment) && !datasetCommentSet.contains(datasetComment)) {
+                    if (!ObjectUtils.isEmpty(datasetComment) && !datasetCommentSet.contains(datasetComment)) {
                         datasetCommentSet.add(datasetComment);
                     }
                 }

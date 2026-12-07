@@ -18,7 +18,7 @@ import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Files;
-import java.nio.file.Paths;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 
 import org.dcm4che3.data.Attributes;
@@ -34,6 +34,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class DicomDatasetExpressionStrategy implements DatasetExpressionStrategy {
@@ -60,6 +61,7 @@ public class DicomDatasetExpressionStrategy implements DatasetExpressionStrategy
     private String dicomWebRS;
 
     @Override
+    @Transactional(readOnly = true)
     public DatasetExpression generateDatasetExpression(Serie serie, ExpressionFormat expressionFormat) throws IOException {
         DatasetExpression pacsDatasetExpression = new DatasetExpression();
         pacsDatasetExpression.setCreationDate(LocalDateTime.now());
@@ -88,7 +90,7 @@ public class DicomDatasetExpressionStrategy implements DatasetExpressionStrategy
             }
             DatasetFile pacsDatasetFile = new DatasetFile();
             pacsDatasetFile.setPacs(true);
-            filesSize += Files.size(Paths.get(datasetFile.getPath()));
+            filesSize += Files.size(Path.of(datasetFile.getPath()));
             pacsDatasetFile = setPath(dicomAttributes, pacsDatasetFile);
             pacsDatasetExpression.getDatasetFiles().add(pacsDatasetFile);
             pacsDatasetFile.setDatasetExpression(pacsDatasetExpression);

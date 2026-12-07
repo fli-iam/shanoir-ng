@@ -20,10 +20,15 @@
 package org.shanoir.ng.solr.service;
 
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
-import org.apache.commons.collections4.ListUtils;
 import org.apache.solr.client.solrj.SolrServerException;
 import org.shanoir.ng.dataset.repository.DatasetRepository;
 import org.shanoir.ng.shared.dateTime.DateTimeUtils;
@@ -33,12 +38,15 @@ import org.shanoir.ng.shared.event.ShanoirEventType;
 import org.shanoir.ng.shared.exception.RestServiceException;
 import org.shanoir.ng.shared.model.Center;
 import org.shanoir.ng.shared.paging.PageImpl;
+import org.shanoir.ng.shared.quality.QualityTag;
 import org.shanoir.ng.shared.repository.CenterRepository;
+import org.shanoir.ng.shared.security.rights.StudyUserRight;
 import org.shanoir.ng.shared.subjectstudy.SubjectType;
 import org.shanoir.ng.solr.model.ShanoirMetadata;
 import org.shanoir.ng.solr.model.ShanoirSolrDocument;
 import org.shanoir.ng.solr.model.ShanoirSolrQuery;
 import org.shanoir.ng.solr.repository.ShanoirMetadataRepository;
+import org.shanoir.ng.solr.repository.ShanoirMetadataRepositoryCustom;
 import org.shanoir.ng.solr.solrj.SolrJWrapper;
 import org.shanoir.ng.study.rights.StudyUser;
 import org.shanoir.ng.study.rights.StudyUserRightsRepository;
@@ -65,6 +73,10 @@ import org.springframework.util.CollectionUtils;
  */
 @Service
 public class SolrServiceImpl implements SolrService {
+
+    private int indexationPartitionSize = 100000;
+
+    private int indexationChunkSize = 1000;
 
     @Autowired
     private SolrJWrapper solrJWrapper;
@@ -109,15 +121,12 @@ public class SolrServiceImpl implements SolrService {
     @Async
     @Transactional
     public void indexAll() {
-        List<ShanoirMetadata> documents = new ArrayList<>();
-        Map<Long, List<String>> tags = new HashMap<>();
         ShanoirEvent event;
 
         try {
             event = beginIndexationProcess();
             cleanOldIndex(event);
-            fetchDatasToIndex(event, documents, tags);
-            indexDatas(event, documents, tags);
+            fetchAndIndexData(event);
         } catch (SolrServerException | IOException e) {
             LOG.error("Solr indexation failed", e);
         }
@@ -126,8 +135,6 @@ public class SolrServiceImpl implements SolrService {
     @Async
     @Transactional
     public void indexAllNoAuth() {
-        List<ShanoirMetadata> documents = new ArrayList<>();
-        Map<Long, List<String>> tags = new HashMap<>();
         ShanoirEvent event;
 
         try {
@@ -140,8 +147,7 @@ public class SolrServiceImpl implements SolrService {
                     0f);
             eventService.publishEvent(event);
             cleanOldIndex(event);
-            fetchDatasToIndex(event, documents, tags);
-            indexDatas(event, documents, tags);
+            fetchAndIndexData(event);
         } catch (SolrServerException | IOException ignored) {
         }
     }
@@ -239,7 +245,7 @@ public class SolrServiceImpl implements SolrService {
     }
 
     /**
-     * Get all study centers relative to the current user
+     * Get all study centers the current user can see (valid membership with CAN_SEE_ALL)
      * @return a map with all study relative to the current user and their associated centers
      */
     private Map<Long, List<String>> getStudiesCenter() {
@@ -247,7 +253,7 @@ public class SolrServiceImpl implements SolrService {
         Map<Long, List<String>> studiesCenter = new HashMap<>();
         List<Center> centers = Utils.toList(centerRepository.findAll());
         for (StudyUser su : studyUsers) {
-            if (su.isConfirmed()) {
+            if (su.canAccessStudy() && su.getStudyUserRights().contains(StudyUserRight.CAN_SEE_ALL)) {
                 studiesCenter.put(su.getStudyId(), su.getCenterIds().stream().map(centerId -> findCenterName(centers, centerId)).collect(Collectors.toList()));
             }
         }
@@ -277,6 +283,7 @@ public class SolrServiceImpl implements SolrService {
                     || order.getProperty().equals("datasetType") || order.getProperty().equals("examinationComment")
                     || order.getProperty().equals("tags") || order.getProperty().equals("subjectType") || order.getProperty().equals("acquisitionEquipmentName")
                     || order.getProperty().equals("processed") || order.getProperty().equals("sortingIndex")
+                    || order.getProperty().equals("dataReuseAgreement") || order.getProperty().equals("qualityTag")
             ) {
                 pageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                         order.getDirection(), order.getProperty());
@@ -289,57 +296,62 @@ public class SolrServiceImpl implements SolrService {
     }
 
     /**
-     * Index data to the existing index and manage shanoir event
+     * Fetch and index data to the existing index and manage shanoir event
      * @param event the Shanoir event relative to the indexation
-     * @param documents the documents to index
-     * @param tags the tags relative to the documents to index
      */
-    private void indexDatas(ShanoirEvent event, List<ShanoirMetadata> documents, Map<Long, List<String>> tags) {
+    private void fetchAndIndexData(ShanoirEvent event) throws SolrServerException, IOException {
+        int indexedDataNumber = 0;
+        int publishedPercent = 0;
+        Map<Long, List<String>> tags = shanoirMetadataRepository.findAllTags(null);
+
         try {
-            int totalData = documents.size();
-            int indexedData = 0;
-            for (List<ShanoirMetadata> partition : ListUtils.partition(documents, 100000)) {
-                indexedData += partition.size();
-                event.setProgress((float) Math.floor(30F + ((indexedData / (float) totalData) * 70F)) / 100F);
-                indexDataPartition(event, partition, tags, indexedData);
+            List<String> queries = new ArrayList<>();
+            for (String query : ShanoirMetadataRepositoryCustom.ALL_DATASET_QUERIES) {
+                if (!Objects.equals(query, ShanoirMetadataRepositoryCustom.PROCESSED_QUERY)) {
+                    query += " AND d.dataset_processing_id IS NULL";
+                }
+                queries.add(query);
             }
-        } catch (Exception e) {
-            LOG.error("Error indexing datasets into Solr.", e);
-            eventService.publishErrorEvent(event, "Error indexing datasets into Solr : " + e.getMessage());
-        }
-    }
 
-    /**
-     * Index data to the existing index by partition and manage shanoir event
-     * @param event the Shanoir event relative to the indexation
-     * @param documents the documents to index
-     * @param tags the tags relative to the documents to index
-     * @param indexedSize the documents already indexed
-     */
-    private void indexDataPartition(ShanoirEvent event, List<ShanoirMetadata> documents, Map<Long, List<String>> tags, int indexedSize) throws SolrServerException, IOException {
-        indexDocumentsInSolr(documents, tags);
-        if (Objects.equals(1f, event.getProgress())) {
-            eventService.publishSuccessEvent(event, "Indexed [" + indexedSize + "] datasets.");
-        } else {
-            eventService.publishEvent(event, "Indexing [" + indexedSize + "] datasets...", event.getProgress());
-        }
-    }
+            // Count everything up front so progression follows the number of indexed datasets
+            long totalDataNumber = 0;
+            for (String query : queries) {
+                totalDataNumber += shanoirMetadataRepository.countSpecificSolrDoc(query);
+            }
+            eventService.publishEvent(event, "Indexing [0/" + totalDataNumber + "] datasets...", 0f);
 
-    /**
-     * Get all datasets and tags and put them in lists
-     * @param event the Shanoir event relative to the indexation
-     * @param documents the list in which are stored all datasets fetched for indexation
-     * @param tags the list in which are stored all tags fetched for iddexation
-     */
-    private void fetchDatasToIndex(ShanoirEvent event, List<ShanoirMetadata> documents, Map<Long, List<String>> tags) {
-        try {
-            documents.addAll(shanoirMetadataRepository.findAllAsSolrDoc());
-            eventService.publishEvent(event, "Fetching data to index...", 0.2f);
-            tags.putAll(shanoirMetadataRepository.findAllTags(null));
-            eventService.publishEvent(event, "Fetching data to index...", 0.3f);
+            for (String query : queries) {
+                int offSet = 0;
+
+                while (true) {
+                    // Fetch from the database by large partitions...
+                    String offsetQuery = query + " LIMIT " + indexationPartitionSize + " OFFSET " + offSet;
+                    List<ShanoirMetadata> docPartition = shanoirMetadataRepository.findSpecificSolrDoc(offsetQuery);
+                    offSet += indexationPartitionSize;
+
+                    // ...and send them to Solr by small chunks, so the progression moves dataset by dataset
+                    for (int from = 0; from < docPartition.size(); from += indexationChunkSize) {
+                        List<ShanoirMetadata> chunk = docPartition.subList(from, Math.min(from + indexationChunkSize, docPartition.size()));
+                        indexDocumentsInSolr(chunk, tags);
+                        indexedDataNumber += chunk.size();
+
+                        // 100% is only reached with the success event
+                        int percent = totalDataNumber > 0 ? (int) Math.min(99, indexedDataNumber * 100L / totalDataNumber) : 99;
+                        if (percent > publishedPercent) {
+                            publishedPercent = percent;
+                            eventService.publishEvent(event, "Indexing [" + indexedDataNumber + "/" + totalDataNumber + "] datasets...", percent / 100F);
+                        }
+                    }
+
+                    if (docPartition.size() < indexationPartitionSize) {
+                        break; // Switch to the next query type
+                    }
+                }
+            }
+            eventService.publishSuccessEvent(event, indexedDataNumber + " datasets indexed.");
         } catch (Exception e) {
-            LOG.error("Error while fetching data to index.", e);
-            eventService.publishErrorEvent(event, "Error while fetching data to index : " + e.getMessage());
+            LOG.error("Error while fetching/indexing data to solr.", e);
+            eventService.publishErrorEvent(event, "Error while fetching/indexing data to solr : " + e.getMessage());
             throw e;
         }
     }
@@ -356,7 +368,7 @@ public class SolrServiceImpl implements SolrService {
             eventService.publishErrorEvent(event, "Error while cleaning Solr index : " + e.getMessage());
             throw e;
         }
-        eventService.publishEvent(event, "Fetching data to index...", 0.1f);
+        eventService.publishEvent(event, "Counting datasets to index...", 0f);
     }
 
     /**
@@ -391,6 +403,7 @@ public class SolrServiceImpl implements SolrService {
                 shanoirMetadata.getSubjectName(), SubjectType.getType(shanoirMetadata.getSubjectType()) != null ? SubjectType.getType(shanoirMetadata.getSubjectType()).name() : null, shanoirMetadata.getSubjectId(),
                 shanoirMetadata.getStudyName(), shanoirMetadata.getStudyId(), shanoirMetadata.getCenterName(),
                 shanoirMetadata.getCenterId(), shanoirMetadata.getSliceThickness(), shanoirMetadata.getPixelBandwidth(), shanoirMetadata.getMagneticFieldStrength(),
-                shanoirMetadata.isProcessed(), DateTimeUtils.localDateToDate(shanoirMetadata.getImportDate()), shanoirMetadata.getUsername(), shanoirMetadata.getSortingIndex());
+                shanoirMetadata.isProcessed(), DateTimeUtils.localDateToDate(shanoirMetadata.getImportDate()), shanoirMetadata.getUsername(), shanoirMetadata.getSortingIndex(), shanoirMetadata.getDataReuseAgreement(),
+                QualityTag.get(shanoirMetadata.getQualityTag()) != null ? QualityTag.get(shanoirMetadata.getQualityTag()).name() : null);
     }
 }

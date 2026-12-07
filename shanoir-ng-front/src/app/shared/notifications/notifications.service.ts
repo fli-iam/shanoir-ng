@@ -15,7 +15,7 @@ import { Injectable } from '@angular/core';
 import { EventSourcePolyfill } from 'ng-event-source';
 import { BehaviorSubject, Observable } from 'rxjs';
 
-import { SuperTimeout } from 'src/app/utils/super-timeout';
+import { SuperTimeout } from '@app/utils/super-timeout';
 
 import { Task } from '../../async-tasks/task.model';
 import { TaskService } from '../../async-tasks/task.service';
@@ -183,7 +183,7 @@ export class NotificationsService {
             this.source.addEventListener('message', message => {
                 if (message.data !== "{}") {
                     const task: Task = this.taskService.toRealObject(JSON.parse(message.data));
-                    const existingTask = this.tasks.find(t => t.completeId == task.completeId);
+                    const existingTask = this.tasks.find(t => t.id === task.id);
                     if (existingTask) {
                         existingTask.updateWith(task);
                     } else {

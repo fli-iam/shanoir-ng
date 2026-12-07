@@ -35,6 +35,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Column;
 import jakarta.validation.constraints.NotNull;
+import org.shanoir.ng.vip.executionTemplate.model.ExecutionTemplate;
 
 /**
  * @author yyao
@@ -78,6 +79,9 @@ public class Study extends IdName {
     @OneToMany(mappedBy = "study", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private List<StudyCenter> studyCenterList;
 
+    @OneToMany(mappedBy = "study", fetch = FetchType.LAZY,  cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ExecutionTemplate> executionTemplates;
+
     /**
      * @return the tags
      */
@@ -109,26 +113,16 @@ public class Study extends IdName {
     public Study() { }
 
     /**
-     * @param id
-     * @param name
-     */
-    public Study(Long id, String name, boolean isDraft) {
-        this.setId(id);
-        this.setName(name);
-        this.setIsDraft(isDraft);
-    }
-
-    /**
-     * @return the subjectStudyList
+     * @return the subjectList
      */
     public List<Subject> getSubjectList() {
         return subjectList;
     }
 
     /**
-     * @param subjectStudyList the subjectStudyList to set
+     * @param subjectList the subjectList to set
      */
-    public void setSubjectStudyList(List<Subject> subjectList) {
+    public void setSubjectList(List<Subject> subjectList) {
         this.subjectList = subjectList;
     }
 

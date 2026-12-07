@@ -14,7 +14,10 @@
 
 package org.shanoir.ng.study.model;
 
+import java.io.Serial;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -31,7 +34,6 @@ import org.shanoir.ng.shared.validation.Unique;
 import org.shanoir.ng.studycenter.StudyCenter;
 import org.shanoir.ng.studyexamination.StudyExamination;
 import org.shanoir.ng.subject.model.Subject;
-import org.shanoir.ng.subjectstudy.model.SubjectStudy;
 import org.shanoir.ng.tag.model.StudyTag;
 import org.shanoir.ng.tag.model.Tag;
 import org.shanoir.ng.timepoint.Timepoint;
@@ -71,7 +73,7 @@ import jakarta.validation.constraints.NotNull;
  */
 @Entity
 @NamedEntityGraph(name = "Study.All", attributeNodes = { @NamedAttributeNode("studyUserList"),
-        @NamedAttributeNode("studyCenterList"), @NamedAttributeNode("subjectStudyList"),
+        @NamedAttributeNode("studyCenterList"), @NamedAttributeNode("subjects"),
         @NamedAttributeNode("studyTags"),
         @NamedAttributeNode("protocolFilePaths"), @NamedAttributeNode("dataUserAgreementPaths"),
         @NamedAttributeNode("timepoints"), @NamedAttributeNode("tags"), @NamedAttributeNode("profile"),
@@ -87,6 +89,7 @@ public class Study extends HalEntity {
     /**
      * UID
      */
+    @Serial
     private static final long serialVersionUID = 2182323766659913794L;
 
     /** Is clinical. */
@@ -97,6 +100,7 @@ public class Study extends HalEntity {
     private Long coordinatorId;
 
     /** Is with downloadable by default. */
+    @NotNull
     private boolean downloadableByDefault;
 
     /** End date. */
@@ -106,6 +110,7 @@ public class Study extends HalEntity {
 
     @Column(unique = true)
     @Unique
+    @NotNull
     @EditableOnlyBy(roles = { "ROLE_ADMIN", "ROLE_EXPERT" })
     private String name;
 
@@ -114,14 +119,14 @@ public class Study extends HalEntity {
     @Fetch(FetchMode.JOIN)
     @CollectionTable(name = "protocol_file_path")
     @Column(name = "path")
-    private List<String> protocolFilePaths;
+    private List<String> protocolFilePaths = new ArrayList<>();
 
     /** List of data user agreement form directly attached to the study. */
     @ElementCollection(fetch = FetchType.EAGER)
     @Fetch(FetchMode.JOIN)
     @CollectionTable(name = "data_user_agreement_file")
     @Column(name = "path")
-    private List<String> dataUserAgreementPaths;
+    private List<String> dataUserAgreementPaths = new ArrayList<>();
 
     /** Start date. */
     @NotNull
@@ -130,7 +135,7 @@ public class Study extends HalEntity {
 
     /** Relations between the investigators, the centers and the studies. */
     @OneToMany(mappedBy = "study", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<StudyCenter> studyCenterList;
+    private List<StudyCenter> studyCenterList = new ArrayList<>();
 
     @NotNull
     private Integer studyStatus;
@@ -144,18 +149,14 @@ public class Study extends HalEntity {
 
     /** Users associated to the research study. */
     @OneToMany(mappedBy = "study", fetch = FetchType.EAGER, cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<StudyUser> studyUserList;
+    private List<StudyUser> studyUserList = new ArrayList<>();
 
     /** List of the examinations related to this study. */
     @OneToMany(mappedBy = "study", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
-    private Set<StudyExamination> examinations;
+    private Set<StudyExamination> examinations = new HashSet<>();
 
     @Transient
     private int nbExaminations;
-
-    /** Relations between the subjects and the studies. */
-    @OneToMany(mappedBy = "study", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<SubjectStudy> subjectStudyList;
 
     @OneToMany(mappedBy = "study", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Subject> subjects;
@@ -166,20 +167,23 @@ public class Study extends HalEntity {
     /** List of Timepoints dividing the study **/
     @OneToMany(mappedBy = "study", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("rank asc")
-    private List<Timepoint> timepoints;
+    private List<Timepoint> timepoints = new ArrayList<>();
 
     /** Is visible by default. */
+    @NotNull
     private boolean visibleByDefault;
 
     /** Is with examination. */
+    @NotNull
     private boolean withExamination;
 
     private StudyCardPolicy studyCardPolicy;
 
+    @NotNull
     private boolean challenge;
 
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "study", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Tag> tags;
+    private List<Tag> tags = new ArrayList<>();
 
     @Lob
     @Column(name = "description", columnDefinition = "TEXT")
@@ -194,6 +198,11 @@ public class Study extends HalEntity {
     @NotNull
     @Column(name = "is_draft")
     private boolean isDraft;
+
+    /** Metadata exposed to the Neurobagel federation. Set by admins only. */
+    @NotNull
+    @Column(name = "neurobagel_export")
+    private boolean neurobagelExport;
 
     @JsonManagedReference
     @OneToOne(fetch = FetchType.LAZY, mappedBy = "study", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -443,21 +452,6 @@ public class Study extends HalEntity {
         this.studyUserList = studyUserList;
     }
 
-    /**
-     * @return the subjectStudyList
-     */
-    public List<SubjectStudy> getSubjectStudyList() {
-        return subjectStudyList;
-    }
-
-    /**
-     * @param subjectStudyList
-     *            the subjectStudyList to set
-     */
-    public void setSubjectStudyList(List<SubjectStudy> subjectStudyList) {
-        this.subjectStudyList = subjectStudyList;
-    }
-
     public List<Subject> getSubjects() {
         return subjects;
     }
@@ -578,6 +572,14 @@ public class Study extends HalEntity {
 
     public void setIsDraft(boolean isDraft) {
         this.isDraft = isDraft;
+    }
+
+    public boolean isNeurobagelExport() {
+        return neurobagelExport;
+    }
+
+    public void setNeurobagelExport(boolean neurobagelExport) {
+        this.neurobagelExport = neurobagelExport;
     }
 
     /**

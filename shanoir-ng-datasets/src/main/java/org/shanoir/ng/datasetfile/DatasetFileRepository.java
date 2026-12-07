@@ -14,17 +14,29 @@
 
 package org.shanoir.ng.datasetfile;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
-
-import java.util.List;
 
 public interface DatasetFileRepository extends CrudRepository<DatasetFile, Long> {
 
     @Modifying
     @Query("DELETE FROM DatasetFile df WHERE df.datasetExpression.id IN :expressionIds")
     void deleteByDatasetExpressionIds(@Param("expressionIds") List<Long> expressionIds);
+
+    @Modifying
+    @NativeQuery("""
+            INSERT INTO dataset_file (dataset_expression_id, pacs, path)
+            SELECT :copiedDatasetExpressionId, pacs, path
+            FROM dataset_file
+            WHERE dataset_expression_id = :originalDatasetExpressionId
+            """)
+    void copyDatasetFiles(
+            @Param("originalDatasetExpressionId") Long originalDatasetExpressionId,
+            @Param("copiedDatasetExpressionId") Long copiedDatasetExpressionId);
 
 }

@@ -17,12 +17,14 @@ package org.shanoir.ng.subject.repository;
 import java.util.List;
 import java.util.Optional;
 
+import org.shanoir.ng.shared.core.model.IdName;
 import org.shanoir.ng.subject.model.Subject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 
 /**
@@ -39,42 +41,59 @@ import org.springframework.data.repository.query.Param;
  * @author msimon
  * @author mkain
  */
-public interface SubjectRepository extends CrudRepository<Subject, Long>, SubjectRepositoryCustom {
+public interface SubjectRepository extends JpaRepository<Subject, Long>, SubjectRepositoryCustom {
 
-    @EntityGraph(attributePaths = {"subjectStudyList.study.name", "subjectStudyList.study.tags", "subjectStudyList.subjectStudyTags", "subjectStudyList.study.studyUserList", "pseudonymusHashValues"})
+    @EntityGraph(attributePaths = {"pseudonymusHashValues", "study.tags", "study.studyUserList", "study.studyUserList.studyUserRights"})
     Optional<Subject> findById(Long id);
 
-    @EntityGraph(attributePaths = {"subjectStudyList.study.name", "subjectStudyList.study.studyUserList"})
-    Iterable<Subject> findAllById(Iterable<Long> ids);
+    @EntityGraph(attributePaths = {"study.studyUserList"})
+    List<Subject> findAllById(Iterable<Long> ids);
+
+    @EntityGraph(attributePaths = {"tags"})
+    List<Subject> findWithTagsByIdIn(Iterable<Long> ids);
 
     List<Subject> findByName(String name);
 
     Subject findByStudyIdAndName(Long studyId, String name);
 
-    @EntityGraph(attributePaths = {"subjectStudyList.study.name", "subjectStudyList.study.tags"})
-    Subject findFirstByIdentifierAndSubjectStudyListStudyIdIn(String identifier, Iterable<Long> studyIds);
+    List<Subject> findByStudyIdAndNameIn(Long studyId, Iterable<String> names);
 
-    @Query(value = "SELECT * FROM subject WHERE name LIKE :centerCode AND name REGEXP '^[0-9]+$' AND CHAR_LENGTH(name) IN (7, 8) ORDER BY name DESC LIMIT 1", nativeQuery = true)
+    @EntityGraph(attributePaths = {"study.tags"})
+    Subject findFirstByIdentifierAndStudyIdIn(String identifier, Iterable<Long> studyIds);
+
+    @NativeQuery("SELECT * FROM subject WHERE name LIKE :centerCode AND name REGEXP '^[0-9]+$' AND CHAR_LENGTH(name) IN (7, 8) ORDER BY name DESC LIMIT 1")
     Subject findSubjectFromCenterCode(@Param("centerCode") String centerCode);
 
     Page<Subject> findByNameContaining(String name, Pageable pageable);
 
     @EntityGraph(attributePaths = {"tags"})
-    Page<Subject> findDistinctByPreclinicalIsFalseAndNameContainingAndSubjectStudyListStudyIdIn(String name, Pageable pageable, Iterable<Long> studyIds);
+    Page<Subject> findDistinctByPreclinicalIsFalseAndNameContainingAndStudyIdIn(String name, Pageable pageable, Iterable<Long> studyIds);
 
     /**
      * Returns all instances of the type.
      *
      * @return all entities
      */
-    Iterable<Subject> findBySubjectStudyListStudyIdIn(Iterable<Long> studyIds);
+    Iterable<Subject> findByStudyIdIn(Iterable<Long> studyIds);
 
-    Iterable<Subject> findBySubjectStudyListStudyIdInAndIdIn(Iterable<Long> studyIds, Iterable<Long> ids);
+    Iterable<Subject> findByStudyIdInAndIdIn(Iterable<Long> studyIds, Iterable<Long> ids);
 
-    @EntityGraph(attributePaths = {"subjectStudyList.study.name", "subjectStudyList.study.tags", "subjectStudyList.study.studyUserList"})
+    @EntityGraph(attributePaths = {"study.studyUserList"})
     List<Subject> findByPreclinical(boolean preclinical);
 
-    boolean existsBySubjectStudyListStudyIdAndName(Long studyId, String name);
+    boolean existsByStudyIdAndName(Long studyId, String name);
 
     List<Subject> findByStudy_Id(Long studyId);
+
+    List<Subject> findByStudyIdAndStudy_StudyUserList_UserId(Long studyId, Long userId);
+
+    @Query("SELECT s.study.id, COUNT(s) FROM Subject s GROUP BY s.study.id")
+    List<Object[]> countByStudyIdGroupBy();
+
+    @Query("""
+            select new org.shanoir.ng.shared.core.model.IdName(s.id, s.name)
+            from Subject s
+            where s.id in :ids
+            """)
+    List<IdName> findNamesByIdIn(@Param("ids") Iterable<Long> ids);
 }

@@ -14,6 +14,7 @@
 
 package org.shanoir.ng.importer.dto;
 
+import java.io.Serial;
 import java.util.List;
 
 import org.shanoir.ng.dataset.modality.EegDatasetDTO;
@@ -27,11 +28,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  */
 public class EegImportJob extends ImportJob {
 
+    @Serial
     private static final long serialVersionUID = 2425683448060201704L;
-
-    /** List of associated datasets. */
-    @JsonProperty("subjectId")
-    private Long subjectId;
 
     /** List of associated datasets. */
     @JsonProperty("datasets")
@@ -45,11 +43,4 @@ public class EegImportJob extends ImportJob {
         this.datasets = datasets;
     }
 
-    public Long getSubjectId() {
-        return subjectId;
-    }
-
-    public void setSubjectId(Long subjectId) {
-        this.subjectId = subjectId;
-    }
 }

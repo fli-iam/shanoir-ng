@@ -14,16 +14,21 @@
 
 package org.shanoir.ng.subject.controler;
 
-import org.shanoir.ng.shared.configuration.RabbitMQConfiguration;
-
-import io.swagger.v3.oas.annotations.Parameter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 import org.shanoir.ng.shared.core.model.IdName;
 import org.shanoir.ng.shared.error.FieldErrorMap;
 import org.shanoir.ng.shared.event.ShanoirEvent;
 import org.shanoir.ng.shared.event.ShanoirEventService;
 import org.shanoir.ng.shared.event.ShanoirEventType;
-import org.shanoir.ng.shared.exception.*;
+import org.shanoir.ng.shared.exception.EntityNotFoundException;
+import org.shanoir.ng.shared.exception.ErrorDetails;
+import org.shanoir.ng.shared.exception.ErrorModel;
+import org.shanoir.ng.shared.exception.MicroServiceCommunicationException;
+import org.shanoir.ng.shared.exception.RestServiceException;
+import org.shanoir.ng.shared.exception.ShanoirException;
 import org.shanoir.ng.study.model.Study;
 import org.shanoir.ng.study.service.StudyService;
 import org.shanoir.ng.subject.dto.SimpleSubjectDTO;
@@ -33,7 +38,6 @@ import org.shanoir.ng.subject.model.Subject;
 import org.shanoir.ng.subject.service.SubjectService;
 import org.shanoir.ng.subject.service.SubjectUniqueConstraintManager;
 import org.shanoir.ng.utils.KeycloakUtil;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -45,10 +49,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.transaction.Transactional;
 
 @Controller
@@ -69,21 +70,16 @@ public class SubjectApiController implements SubjectApi {
     @Autowired
     private StudyService studyService;
 
-    @Autowired
-    private RabbitTemplate rabbitTemplate;
-
     @Override
     public ResponseEntity<Void> deleteSubject(
-            @Parameter(description = "id of the subject", required = true) @PathVariable("subjectId") Long subjectId) {
+            @Parameter(description = "id of the subject", required = true) @PathVariable("subjectId") Long subjectId) throws RestServiceException {
         try {
-            // Delete all associated BIDS folders
             subjectService.deleteById(subjectId);
-            eventService.publishEvent(new ShanoirEvent(ShanoirEventType.DELETE_SUBJECT_EVENT, subjectId.toString(),
-                    KeycloakUtil.getTokenUserId(), "", ShanoirEvent.SUCCESS));
-            rabbitTemplate.convertAndSend(RabbitMQConfiguration.DELETE_SUBJECT_QUEUE, subjectId.toString());
             return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         } catch (EntityNotFoundException e) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+        } catch (ShanoirException e) {
+            throw new RestServiceException(e, new ErrorModel(e.getErrorCode(), e.getMessage()));
         }
     }
 
@@ -197,12 +193,8 @@ public class SubjectApiController implements SubjectApi {
         simpleSubjectDTOList.sort(new Comparator<SimpleSubjectDTO>() {
             @Override
             public int compare(SimpleSubjectDTO o1, SimpleSubjectDTO o2) {
-                String aname = o1.getSubjectStudy().getSubjectStudyIdentifier() != null
-                        ? o1.getSubjectStudy().getSubjectStudyIdentifier()
-                        : o1.getName();
-                String bname = o2.getSubjectStudy().getSubjectStudyIdentifier() != null
-                        ? o2.getSubjectStudy().getSubjectStudyIdentifier()
-                        : o2.getName();
+                String aname = o1.getStudyIdentifier() != null ? o1.getStudyIdentifier() : o1.getName();
+                String bname = o2.getStudyIdentifier() != null ? o2.getStudyIdentifier() : o2.getName();
                 return aname.compareToIgnoreCase(bname);
             }
         });
@@ -210,15 +202,31 @@ public class SubjectApiController implements SubjectApi {
     }
 
     // Attention: this method is used by ShanoirUploader!!!
+    // Legacy method: used by old version, to remove later.
     @Override
     @Transactional
-    public ResponseEntity<SubjectDTO> findSubjectByIdentifier(
-            @Parameter(description = "identifier of the subject", required = true) @PathVariable("subjectIdentifier") String subjectIdentifier) {
+    public ResponseEntity<SubjectDTO> findSubjectByIdentifier(String subjectIdentifier) {
         // Get all allowed studies
         List<Study> studies = studyService.findAll();
         // As only studies are used to find a subject, in which the user has rights, no
         // need for further rights checks
         final Subject subject = subjectService.findByIdentifierInStudiesWithRights(subjectIdentifier, studies);
+        if (subject == null) {
+            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+        }
+        return new ResponseEntity<>(subjectMapper.subjectToSubjectDTO(subject), HttpStatus.OK);
+    }
+
+    // Attention: this method is used by ShanoirUploader!!!
+    // New method: used by all upcoming versions, please keep.
+    @Override
+    @Transactional
+    public ResponseEntity<SubjectDTO> findSubjectByStudyIdAndIdentifier(Long studyId, String subjectIdentifier) {
+        Study study = studyService.findById(studyId);
+        if (study == null) {
+            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+        }
+        final Subject subject = subjectService.findByIdentifierInStudiesWithRights(subjectIdentifier, List.of(study));
         if (subject == null) {
             return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         }

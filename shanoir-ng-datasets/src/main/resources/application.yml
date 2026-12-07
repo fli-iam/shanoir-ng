@@ -15,18 +15,27 @@
 ######################################
 server:
   port: 9904
-  error:
-    whitelabel:
-      enabled: false
+  shanoir-hours:
+    shutdown: ${SHANOIR_SHUTDOWN_HOUR}
+    continuance: ${SHANOIR_CONTINUANCE_HOUR}
 ##### Database #####
 spring:
+  cloud:
+    aws:
+      s3:
+        endpoint: ${S3_ENDPOINT:http://ninja:9000}
+        path-style-access-enabled: true
+        region: ${S3_REGION:eu-west-1}
+      credentials:
+        access-key: ${S3_ACCESS_KEY_ID}
+        secret-key: ${S3_SECRET_ACCESS_KEY}
   config:
     import: "classpath:/shanoir-shared.yml"
   datasource:
-    url: jdbc:mysql://${SHANOIR_PREFIX}database:3306/datasets?useLegacyDatetimeCode=false&serverTimezone=Europe/Paris&characterEncoding=utf-8&useSSL=false
+    url: jdbc:mariadb://${SHANOIR_DB_HOST:${SHANOIR_PREFIX}database}:${SHANOIR_DB_PORT:3306}/${SHANOIR_DB_NAME:datasets}?characterEncoding=utf-8
     username: datasets
     password: password
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    driver-class-name: org.mariadb.jdbc.Driver
     hikari.maximum-pool-size: 70
     hikari.minimum-idle:  70
   jpa:
@@ -38,14 +47,16 @@ spring:
       ddl-auto: validate
       id:
         db_structure_naming_strategy: legacy
+    open-in-view: false
     properties:
       hibernate:
+        dialect: org.hibernate.dialect.MariaDBDialect
         format_sql: false
         use_sql_comments: true
         connection:
           charset: UTF-8
         hbm2ddl:
-          import_files_sql_extractor: org.hibernate.tool.hbm2ddl.MultipleLinesSqlCommandExtractor
+          import_files_sql_extractor: org.hibernate.tool.schema.internal.script.MultiLineSqlScriptExtractor
   main:
     allow-circular-references: true
   mvc:
@@ -58,17 +69,28 @@ spring:
   threads:
     virtual:
       enabled: true
-##### Others #####
+  ##### Others #####
   jackson:
     mapper:
       use-getters-as-setters: false
-    serialization:
-      WRITE_DATES_AS_TIMESTAMPS: false
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
   jooq:
-    sql-dialect: Mysql
+    sql-dialect: MariaDB
   rabbitmq:
     host: ${SHANOIR_PREFIX}rabbitmq
     port: 5672
+    listener:
+      simple:
+        # a failing message is dropped, never requeued (endless redelivery)
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          # Boot 3: max-attempts includes the first attempt (1 attempt + 5 retries)
+          max-retries: 6
+          initial-interval: 1000ms
+          multiplier: 1
   session:
     store-type: none
   servlet:
@@ -80,7 +102,12 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${SHANOIR_URL_SCHEME}://${SHANOIR_URL_HOST}/auth/realms/shanoir-ng
+          issuer-uri: ${SHANOIR_KEYCLOAK_URL:localhost}/realms/shanoir-ng
+          jwk-set-uri: ${SHANOIR_KEYCLOAK_INTERNAL_URL:http://keycloak:8080/auth}/realms/shanoir-ng/protocol/openid-connect/certs
+  web:
+    error:
+      whitelabel:
+        enabled: false
 
 springdoc:
   api-docs:
@@ -98,11 +125,30 @@ front.server:
   address: ${SHANOIR_URL_SCHEME}://${SHANOIR_URL_HOST}/shanoir-ng/
   url: ${SHANOIR_URL_SCHEME}://${SHANOIR_URL_HOST}
 
-solr.host: http://${SHANOIR_PREFIX}solr:8983/solr/shanoir
-# Data folder configuration
-datasets-data: /var/datasets-data
-vip-data-folder: /var/datasets-data/vip-data
-bids-data-folder: /var/datasets-data/bids-data
+# public base URL of the DICOMWeb facade, as seen by the OHIF viewer
+# (nginx vhost of the viewer proxies /dicomweb/ to this microservice)
+viewer:
+  ohif.url.base: ${SHANOIR_VIEWER_OHIF_URL_SCHEME:https}://${SHANOIR_VIEWER_OHIF_URL_HOST:${SHANOIR_URL_HOST:localhost}}/dicomweb
+
+solr.host: http://${SHANOIR_SOLR_HOST:${SHANOIR_PREFIX}solr}:8983/solr/shanoir
+
+mail:
+  # maximum number of examinations listed in the "datasets copied" mail, the others are summarized as "... and N more"
+  datasets-copied.max-examinations: ${SHANOIR_MAIL_COPIED_EXAMINATIONS_MAX:50}
+
+storage:
+  type: ${SHANOIR_STORAGE_TYPE:file-system} # "file-system" or "s3"
+  file-system:
+    datasets-data: /var/datasets-data
+    # file-system only (by design, e.g. validator) and temporary data: no S3
+    bids-data: /var/bids-data
+    # file-system only: temporary data: no S3
+    vip-data: /var/vip-data
+  s3:
+    datasets:
+      bucket: ${S3_BUCKET_DATASETS:datasets}
+      prefix: datasets/
+
 # logging configuration
 logging:
   pattern:
@@ -141,6 +187,8 @@ dcm4chee-arc:
   dicom.web.rs.upload: /dcm4chee-arc/aets/DCM4CHEE/rs/studies
   dicom.web.http.client.max.total: 500
   dicom.web.http.client.max.per.route: 500
+  # number of PACS connections used for a unique download thread
+  dicom.wado.concurrent.PACS.connections: ${SHANOIR_PACS_CONCURRENT_DOWNLOADS:16}
 
 # VIP
 vip:
@@ -150,91 +198,17 @@ vip:
   file-formats: .nii.gz, .nii
   result-file-name: input_params.json
   shanoir-vip-host: ${SHANOIR_URL_HOST:local}
+  download:
+    # connections VIP downloads may use from the Hikari pool (maximum-pool-size 70, 10 kept for other traffic)
+    db-permits: 60
+    parallel-count: ${VIP_MAX_DOWNLOAD:4}
+    compression-level: ${VIP_COMPRESSION_LEVEL:1}
+
 
 # Service account
 service-account:
   token:
-    uri: ${SHANOIR_URL_SCHEME}://${SHANOIR_URL_HOST}/auth/realms/shanoir-ng/protocol/openid-connect/token
+    uri: ${SHANOIR_KEYCLOAK_INTERNAL_URL}/realms/shanoir-ng/protocol/openid-connect/token
   client:
     id: service-account
     credential-secret: ${VIP_CLIENT_SECRET}
----
-
-######################################
-# DO NOT COMMIT VALUES MODIFICATIONS #
-######################################
-server:
-  port: 9914
-spring:
-  config.activate.on-profile: dev
-  datasource:
-    url: jdbc:mysql://localhost:3307/datasets?useLegacyDatetimeCode=false&serverTimezone=Europe/Paris&characterEncoding=utf-8&useSSL=false
-  jpa:
-    generate-ddl: true
-    hibernate:
-      # Hibernate ddl auto (create, create-drop, update, validate)
-      ddl-auto: create
-    # Show or not log for each sql query
-    show-sql: true
-  main:
-    allow-circular-references: true
-  mvc:
-    pathmatch:
-      matching-strategy: ANT_PATH_MATCHER
-  rabbitmq:
-    host: localhost
-  sql:
-    init:
-      mode: always
-  threads:
-    virtual:
-      enabled: true
-front.server:
-  address: https://shanoir-ng-nginx/shanoir-ng/
-  url: https://shanoir-ng-nginx
-keycloak:
-  auth-server-url: https://shanoir-ng-nginx/auth
-dcm4chee-arc:
-  host: dcm4chee-arc
-# Data folder configuration
-datasets-data: /var/datasets-data
-vip-data-folder: /var/datasets-data/vip-data
-bids-data-folder: /var/datasets-data/bids-data
-# logging configuration
-logging:
-  file:
-    name: /var/log/shanoir-ng-logs/shanoir-ng-datasets.log
-  level:
-    org.springframework.web: DEBUG
-    org.hibernate: ERROR
-
----
-spring:
-  config.activate.on-profile: test
-  main:
-    allow-bean-definition-overriding: true
-    allow-circular-references: true
-  datasource:
-    url: jdbc:h2:mem:SHANOIR_NG_DATASET;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;DATABASE_TO_UPPER=false;NON_KEYWORDS=VALUE
-    username: sa
-    password:
-    driverClassName: org.h2.Driver
-  jpa:
-    database-platform: org.hibernate.dialect.H2Dialect
-    defer-datasource-initialization: true
-    generate-ddl: true
-    hibernate:
-      # Hibernate ddl auto (create, create-drop, update, validate)
-      ddl-auto: create-drop
-      properties:
-        hibernate:
-          format_sql=true:
-
-  autoconfigure.exclude: org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
-  mvc:
-    pathmatch:
-      matching-strategy: ANT_PATH_MATCHER
-  sql:
-    init:
-      data-locations: classpath:/scripts/test-data-h2.sql
-      mode: always

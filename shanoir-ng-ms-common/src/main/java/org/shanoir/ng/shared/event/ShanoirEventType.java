@@ -36,6 +36,7 @@ public final class ShanoirEventType {
 
     /** Examination **/
     public static final String CREATE_EXAMINATION_EVENT = "createExamination.event";
+    public static final String CREATE_EXAMINATIONS_EVENT = "createExaminations.event";
     public static final String UPDATE_EXAMINATION_EVENT = "updateExamination.event";
     public static final String DELETE_EXAMINATION_EVENT = "deleteExamination.event";
 
@@ -47,6 +48,8 @@ public final class ShanoirEventType {
 
     public static final String UPDATE_DATASET_ACQUISITION_EVENT = "updateDatasetAcquisition.event";
     public static final String DELETE_DATASET_ACQUISITION_EVENT = "deleteDatasetAcquisition.event";
+
+    public static final String DELETE_DATASET_PROCESSING_EVENT = "deleteDatasetProcessing.event";
 
     /** Equipement **/
     public static final String CREATE_EQUIPEMENT_EVENT = "createEquipement.event";
@@ -111,6 +114,9 @@ public final class ShanoirEventType {
     /** User added to a study. */
     public static final String USER_ADD_TO_STUDY_EVENT = "userAddToStudy.event";
 
+    /** User extended access to a study. */
+    public static final String USER_EXTEND_TO_STUDY_EVENT = "userExtendToStudy.event";
+
     /** Apply quality card */
     public static final String CHECK_QUALITY_EVENT = "checkQuality.event";
 
@@ -119,4 +125,7 @@ public final class ShanoirEventType {
 
     /** TEMPORARY: Delete existing niftis in shanoir. */
     public static final String DELETE_NIFTI_EVENT = "deleteNiftis.event";
+
+    /** BIDS export **/
+    public static final String BIDS_EXPORT = "bidsExport.event";
 }

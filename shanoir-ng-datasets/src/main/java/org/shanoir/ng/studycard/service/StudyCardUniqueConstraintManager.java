@@ -20,5 +20,5 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class StudyCardUniqueConstraintManager extends UniqueConstraintManagerImpl<StudyCard> {
-
+    //Only for maven tests
 }

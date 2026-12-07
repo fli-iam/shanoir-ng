@@ -43,24 +43,26 @@ import org.shanoir.ng.study.rights.StudyRightsService;
 import org.shanoir.ng.study.rights.StudyUser;
 import org.shanoir.ng.study.rights.StudyUserRightsRepository;
 import org.shanoir.ng.study.rights.UserRights;
+import org.shanoir.ng.study.rights.ampq.RabbitMqStudyUserService;
 import org.shanoir.ng.studycard.controler.StudyCardApiController;
 import org.shanoir.ng.studycard.model.StudyCard;
 import org.shanoir.ng.studycard.model.StudyCardApply;
-import org.shanoir.ng.studycard.service.CardsProcessingService;
+import org.shanoir.ng.studycard.repository.StudyCardRepository;
 import org.shanoir.ng.studycard.service.StudyCardService;
 import org.shanoir.ng.utils.ModelsUtil;
 import org.shanoir.ng.utils.Utils;
 import static org.shanoir.ng.utils.assertion.AssertUtils.assertAccessAuthorized;
 import static org.shanoir.ng.utils.assertion.AssertUtils.assertAccessDenied;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.util.Pair;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import jakarta.transaction.Transactional;
 
@@ -81,32 +83,38 @@ public class StudyCardApiSecurityTest {
     @Autowired
     private StudyCardApiController api;
 
-    @MockBean
+    @MockitoBean
     private StudyCardService studyCardService;
 
-    @MockBean
-    private CardsProcessingService studyCardProcessingService;
+    @MockitoBean
+    private StudyCardRepository studyCardRepository;
 
-    @MockBean
+    @MockitoBean
     private DatasetAcquisitionService datasetAcquisitionService;
 
-    @MockBean
+    @MockitoBean
     private StudyUserRightsRepository rightsRepository;
 
-    @MockBean
+    @MockitoBean
     private StudyRightsService rightsService;
 
-    @MockBean
+    @MockitoBean
     private ExaminationRepository examinationRepository;
 
-    @MockBean
+    @MockitoBean
     private StudyRepository studyRepository;
 
-    @MockBean
+    @MockitoBean
     private DatasetAcquisitionRepository datasetAcquisitionRepository;
 
-    @MockBean
+    @MockitoBean
     private StudyInstanceUIDAndSubjectNameHandler studyInstanceUIDHandler;
+
+    @MockitoBean
+    private ConnectionFactory connectionFactory;
+
+    @MockitoBean
+    private RabbitMqStudyUserService rabbitMqStudyUserService;
 
     @BeforeEach
     public void setup() {
@@ -120,7 +128,7 @@ public class StudyCardApiSecurityTest {
 
     @Test
     @WithAnonymousUser
-    public void testAsAnonymous() throws ShanoirException, RestServiceException {
+    public void testAsAnonymous() throws ShanoirException {
         setCenterRightsContext();
 
         StudyCardApply studycardApply = new StudyCardApply();
@@ -161,7 +169,7 @@ public class StudyCardApiSecurityTest {
         studycardApply.setStudyCardId(1L);
         StudyCard studyCard = new StudyCard();
         studyCard.setId(1L);
-        given(studyCardService.findById(1L)).willReturn(studyCard);
+        given(studyCardRepository.findById(1L)).willReturn(Optional.of(studyCard));
 
         given(rightsService.hasRightOnStudy(1L, "CAN_ADMINISTRATE")).willReturn(false);
         assertAccessDenied(api::applyStudyCard, studycardApply);
@@ -217,7 +225,7 @@ public class StudyCardApiSecurityTest {
         study.setId(id);
         study.setName("");
         study.setRelatedDatasets(new ArrayList<>());
-        study.setSubjectStudyList(new ArrayList<>());
+        study.setSubjectList(new ArrayList<>());
         study.setTags(new ArrayList<>());
         return study;
     }

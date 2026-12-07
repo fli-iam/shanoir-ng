@@ -14,6 +14,7 @@
 
 package org.shanoir.ng.examination.model;
 
+import java.io.Serial;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -28,6 +29,7 @@ import org.shanoir.ng.shared.hateoas.Links;
 import org.shanoir.ng.shared.model.Study;
 import org.shanoir.ng.shared.model.Subject;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
@@ -57,6 +59,7 @@ public class Examination extends HalEntity {
     /**
      * UID
      */
+    @Serial
     private static final long serialVersionUID = -5513725630019270395L;
 
     /** Acquisition Center. */
@@ -86,8 +89,9 @@ public class Examination extends HalEntity {
     private Long experimentalGroupOfSubjectsId;
 
     /** List of extra files directly attached to the examinations. */
-    @ElementCollection
-    @CollectionTable(name = "extra_data_file_path")
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "examination_extra_data_file_path",
+            joinColumns = @JoinColumn(name = "examination_id"))
     @Column(name = "path")
     private List<String> extraDataFilePathList;
 
@@ -154,9 +158,12 @@ public class Examination extends HalEntity {
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "source", cascade = CascadeType.ALL)
     private List<Examination> copies;
 
+    private Boolean dataReuseAgreement = Boolean.FALSE;
+
     public Examination() {
     }
 
+    @JsonCreator(mode = JsonCreator.Mode.DISABLED)
     public Examination(Examination other, Study study, Subject subject) {
         this.centerId = other.centerId;
         this.comment = other.comment;
@@ -183,6 +190,7 @@ public class Examination extends HalEntity {
         this.source = other.source;
         this.copies = other.copies;
         this.studyInstanceUID = other.studyInstanceUID;
+        this.dataReuseAgreement = other.dataReuseAgreement;
     }
 
     /**
@@ -474,4 +482,11 @@ public class Examination extends HalEntity {
                 + ", preclinical=" + preclinical + ", studyInstanceUID=" + studyInstanceUID + "]";
     }
 
+    public Boolean getDataReuseAgreement() {
+        return dataReuseAgreement;
+    }
+
+    public void setDataReuseAgreement(Boolean dataReuseAgreement) {
+        this.dataReuseAgreement = dataReuseAgreement;
+    }
 }

@@ -18,12 +18,11 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.OneToMany;
 
-import org.hibernate.annotations.LazyCollection;
-import org.hibernate.annotations.LazyCollectionOption;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.eeg.model.Channel;
 import org.shanoir.ng.eeg.model.Event;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -41,6 +40,7 @@ public class EegDataset extends Dataset {
     /**
      * UID
      */
+    @Serial
     private static final long serialVersionUID = -7618433089837302003L;
 
     @Override
@@ -54,11 +54,9 @@ public class EegDataset extends Dataset {
 
     private String coordinatesSystem;
 
-    @LazyCollection(LazyCollectionOption.FALSE)
     @OneToMany(mappedBy = "dataset", cascade = CascadeType.ALL)
     private List<Channel> channels;
 
-    @LazyCollection(LazyCollectionOption.FALSE)
     @OneToMany(mappedBy = "dataset", cascade = CascadeType.ALL)
     private List<Event> events;
 

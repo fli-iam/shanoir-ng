@@ -28,12 +28,14 @@ import org.shanoir.ng.vip.execution.dto.VipExecutionDTO;
 import org.shanoir.ng.vip.executionMonitoring.model.ExecutionStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * @author Alae Es-saki
@@ -48,13 +50,12 @@ public interface ExecutionApi {
             @ApiResponse(responseCode = "403", description = "forbidden"),
             @ApiResponse(responseCode = "500", description = "unexpected error"),
             @ApiResponse(responseCode = "503", description = "error from VIP API")})
-    @RequestMapping(value = "/",
+    @PostMapping(value = "/",
             produces = {"application/json"},
-            consumes = {"application/json"},
-            method = RequestMethod.POST)
-    @PreAuthorize("hasRole('ADMIN') or (hasAnyRole('EXPERT', 'USER') and @datasetSecurityService.hasRightOnExecutionCandidate(#candidate))")
+            consumes = {"application/json"})
+    @PreAuthorize("hasRole('ADMIN') or (hasAnyRole('EXPERT', 'USER') and @datasetSecurityService.hasRightOnExecutionCandidates(#candidates))")
     ResponseEntity<IdName> createExecution(
-            @Parameter(description = "execution", required = true) @RequestBody final ExecutionCandidateDTO candidate) throws EntityNotFoundException, SecurityException, RestServiceException;
+            @Parameter(description = "execution", required = true) @RequestBody final List<ExecutionCandidateDTO> candidates) throws EntityNotFoundException, SecurityException, RestServiceException;
 
     @Operation(summary = "Get VIP execution for the given identifier", description = "Returns the VIP execution that has the given identifier in parameter.", tags = { })
     @ApiResponses(value = {
@@ -62,32 +63,29 @@ public interface ExecutionApi {
             @ApiResponse(responseCode = "403", description = "forbidden"),
             @ApiResponse(responseCode = "500", description = "unexpected error"),
             @ApiResponse(responseCode = "503", description = "error from VIP API")})
-    @RequestMapping(value = "/{identifier}",
-            produces = { "application/json", "application/octet-stream" },
-            method = RequestMethod.GET)
+    @GetMapping(value = "/{identifier}",
+            produces = { "application/json", "application/octet-stream" })
     ResponseEntity<VipExecutionDTO> getExecution(@Parameter(description = "The execution identifier", required = true) @PathVariable("identifier") String identifier) throws IOException, RestServiceException, EntityNotFoundException, SecurityException;
 
-    @Operation(summary = "Get stderr logs for the given VIP execution identifier", description = "Returns the stderr logs of the VIP execution that has the given identifier in parameter.", tags = { })
+    @Operation(summary = "Get stderr logs for the given VIP execution identifier", description = "Returns the stderr logs of the VIP processing that has the given id in parameter.", tags = { })
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "successful response, returns the status"),
             @ApiResponse(responseCode = "403", description = "forbidden"),
             @ApiResponse(responseCode = "500", description = "unexpected error"),
             @ApiResponse(responseCode = "503", description = "error from VIP API")})
-    @RequestMapping(value = "/{identifier}/stderr",
-            produces = { "application/json", "application/octet-stream" },
-            method = RequestMethod.GET)
-    ResponseEntity<String> getExecutionStderr(@Parameter(description = "The execution identifier", required = true) @PathVariable("identifier") String identifier) throws IOException, RestServiceException, EntityNotFoundException, SecurityException;
+    @GetMapping(value = "/{processingId}/stderr",
+            produces = { "application/json", "application/octet-stream" })
+    ResponseEntity<String> getExecutionStderr(@Parameter(description = "The processing idd", required = true) @PathVariable("processingId") Long processingId) throws IOException, RestServiceException, EntityNotFoundException, SecurityException;
 
-    @Operation(summary = "Get stdout logs for the given VIP execution identifier", description = "Returns the stdout logs of the VIP execution that has the given identifier in parameter.", tags = { })
+    @Operation(summary = "Get stdout logs for the given VIP proecssing", description = "Returns the stdout logs of the VIP processing that has the given id in parameter.", tags = { })
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "successful response, returns the status"),
             @ApiResponse(responseCode = "403", description = "forbidden"),
             @ApiResponse(responseCode = "500", description = "unexpected error"),
             @ApiResponse(responseCode = "503", description = "error from VIP API")})
-    @RequestMapping(value = "/{identifier}/stdout",
-            produces = { "application/json", "application/octet-stream" },
-            method = RequestMethod.GET)
-    ResponseEntity<String> getExecutionStdout(@Parameter(description = "The execution identifier", required = true) @PathVariable("identifier") String identifier) throws IOException, RestServiceException, EntityNotFoundException, SecurityException;
+    @GetMapping(value = "/{processingId}/stdout",
+            produces = { "application/json", "application/octet-stream" })
+    ResponseEntity<String> getExecutionStdout(@Parameter(description = "The processing id", required = true) @PathVariable("processingId") Long processingId) throws IOException, RestServiceException, EntityNotFoundException, SecurityException;
 
 
     @Operation(summary = "Get status for the given VIP execution identifier", description = "Returns the status of the VIP execution that has the given identifier in parameter.", tags = { })
@@ -96,9 +94,8 @@ public interface ExecutionApi {
             @ApiResponse(responseCode = "403", description = "forbidden"),
             @ApiResponse(responseCode = "500", description = "unexpected error"),
             @ApiResponse(responseCode = "503", description = "error from VIP API")})
-    @RequestMapping(value = "/{identifier}/status",
-            produces = { "application/json", "application/octet-stream" },
-            method = RequestMethod.GET)
+    @GetMapping(value = "/{identifier}/status",
+            produces = { "application/json", "application/octet-stream" })
     ResponseEntity<ExecutionStatus> getExecutionStatus(@Parameter(description = "The execution identifier", required = true) @PathVariable("identifier") String identifier) throws IOException, RestServiceException, EntityNotFoundException, SecurityException;
 
 }
