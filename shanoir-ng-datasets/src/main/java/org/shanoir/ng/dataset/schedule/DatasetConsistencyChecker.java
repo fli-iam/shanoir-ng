@@ -81,7 +81,9 @@ public class DatasetConsistencyChecker {
 
     private static final Integer PARTITION_SIZE = 10000;
 
-    @Scheduled(fixedDelay = 2 * 60 * 60 * 1000) // Run every 2 hours (in milliseconds)
+    //@Scheduled(fixedDelay = 2 * 60 * 60 * 1000) // Run every 2 hours (in milliseconds)
+    //Testing line below
+    @Scheduled(fixedDelay = 5 * 60 * 1000) // Run every 2 hours (in milliseconds)
     public void checkNewImports() {
         check(datasetRepository.findNewIds());
     }
