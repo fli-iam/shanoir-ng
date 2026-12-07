@@ -17,6 +17,7 @@ package org.shanoir.ng.examination;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.shanoir.ng.configuration.RabbitMQDatasetsService;
 import org.shanoir.ng.dicom.web.StudyInstanceUIDAndSubjectNameHandler;
 import org.shanoir.ng.examination.controler.ExaminationApi;
 import org.shanoir.ng.examination.dto.ExaminationDTO;
@@ -34,15 +35,16 @@ import org.shanoir.ng.study.rights.StudyUserRightsRepository;
 import org.shanoir.ng.utils.ModelsUtil;
 import org.shanoir.ng.utils.Utils;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 
@@ -75,20 +77,26 @@ public class ExaminationApiSecurityTest {
     @Autowired
     private ExaminationApi api;
 
-    @MockBean
+    @MockitoBean
     private StudyRightsService rightsService;
 
-    @MockBean
+    @MockitoBean
     private ExaminationRepository examinationRepository;
 
-    @MockBean
+    @MockitoBean
     private StudyRepository studyRepository;
 
-    @MockBean
+    @MockitoBean
     private StudyUserRightsRepository studyUserRightsRepository;
 
-    @MockBean
+    @MockitoBean
     private StudyInstanceUIDAndSubjectNameHandler studyInstanceUIDHandler;
+
+    @MockitoBean
+    private ConnectionFactory connectionFactory;
+
+    @MockitoBean
+    private RabbitMQDatasetsService rabbitMQDatasetsService;
 
     @BeforeEach
     public void setup() {
@@ -137,6 +145,8 @@ public class ExaminationApiSecurityTest {
         assertAccessAuthorized(api::findExaminationsBySubjectId, 1L);
         assertAccessAuthorized(api::saveNewExamination, new ExaminationDTO(), mockBindingResult);
         assertAccessAuthorized(api::updateExamination, 1L, mockExaminationDTO(1L), mockBindingResult, null);
+        // the path id must match the body id, for admins too
+        assertAccessDenied(api::updateExamination, 2L, mockExaminationDTO(1L), mockBindingResult, null);
     }
 
 
@@ -304,6 +314,16 @@ public class ExaminationApiSecurityTest {
         examDTO4.setStudyId(1L); // try to move exam to my study
         assertAccessDenied(api::updateExamination, 4L, examDTO4, mockBindingResult, null);
         examDTO4.setStudyId(4L); //back to study 4
+        // without the import right, only a study administrator with the expert role may update the examination
+        given(rightsService.hasRightOnStudy(1L, "CAN_IMPORT")).willReturn(false);
+        given(rightsService.hasRightOnStudy(1L, "CAN_ADMINISTRATE")).willReturn(true);
+        if ("ROLE_EXPERT".equals(role)) {
+            assertAccessAuthorized(api::updateExamination, 1L, examDTO1, mockBindingResult, null);
+        } else {
+            assertAccessDenied(api::updateExamination, 1L, examDTO1, mockBindingResult, null);
+        }
+        given(rightsService.hasRightOnStudy(1L, "CAN_ADMINISTRATE")).willReturn(false);
+        given(rightsService.hasRightOnStudy(1L, "CAN_IMPORT")).willReturn(true);
 
         // downloadExtraData(Long, String, HttpServletResponse)
         given(rightsService.hasRightOnStudy(1L, "CAN_DOWNLOAD")).willReturn(false);
