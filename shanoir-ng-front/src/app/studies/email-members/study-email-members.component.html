@@ -49,7 +49,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                 <tool-tip>The message is sent as plain text: line breaks are kept, formatting tags are not interpreted.</tool-tip>
             </li>
         </ol>
-        <button class="next" [disabled]="!form.valid || sending" (click)="send()">Send email</button>
+        <button type="button" class="next" [disabled]="!form.valid || sending" (click)="send()">Send email</button>
     } @else {
         <p>This study has no members to email.</p>
     }
