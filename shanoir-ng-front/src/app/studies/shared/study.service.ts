@@ -285,7 +285,7 @@ export class StudyService extends EntityService<Study> implements OnDestroy {
     exportBIDSByStudyId(studyId: number) {
         if (!studyId) throw Error('study id is required');
         this.http.get(AppUtils.BACKEND_API_BIDS_EXPORT_URL + '/studyId/' + studyId, {
-            reportProgress: true,
+            reportDownloadProgress: true,
             observe: 'events',
             responseType: 'blob'
         });

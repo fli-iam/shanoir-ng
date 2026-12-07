@@ -42,7 +42,7 @@ export class ExecutionMonitoringService extends EntityService<ExecutionMonitorin
     }
 
     public updateAndStart(monitoring: ExecutionMonitoring){
-        return firstValueFrom(this.http.put<any>(this.API_URL + '/' + monitoring.id + '?start=true', this.stringify(monitoring), {reportProgress: true,
+        return firstValueFrom(this.http.put<any>(this.API_URL + '/' + monitoring.id + '?start=true', this.stringify(monitoring), {reportUploadProgress: true,
             observe: 'events'}));
     }
 
