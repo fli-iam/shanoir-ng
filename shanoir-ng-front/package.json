@@ -7,7 +7,6 @@
     "build": "ng build --configuration production --source-map",
     "test": "ng test",
     "lint": "ng lint",
-    "e2e": "ng e2e",
     "prebuild": "node src/version.ts"
   },
   "private": true,
