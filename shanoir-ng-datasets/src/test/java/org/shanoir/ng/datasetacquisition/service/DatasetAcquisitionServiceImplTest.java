@@ -18,13 +18,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +46,7 @@ import org.mockito.quality.Strictness;
 import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.repository.DatasetRepository;
+import org.shanoir.ng.dataset.security.DatasetSecurityService;
 import org.shanoir.ng.dataset.service.DatasetService;
 import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.GenericDatasetAcquisition;
@@ -54,6 +61,8 @@ import org.shanoir.ng.solr.service.SolrService;
 import org.shanoir.ng.storage.StorageService;
 import org.shanoir.ng.utils.KeycloakUtil;
 import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.access.AccessDeniedException;
 
 /**
  * Unit tests of the removal of dataset acquisitions that hold no dataset anymore.
@@ -84,6 +93,9 @@ class DatasetAcquisitionServiceImplTest {
     @Mock
     private SolrService solrService;
 
+    @Mock
+    private DatasetSecurityService datasetSecurityService;
+
     @InjectMocks
     private DatasetAcquisitionServiceImpl service;
 
@@ -100,6 +112,7 @@ class DatasetAcquisitionServiceImplTest {
         when(repository.findById(ACQ_ID)).thenReturn(Optional.of(acquisition));
         when(datasetRepository.countByDatasetAcquisitionId(ACQ_ID)).thenReturn(0);
         when(repository.findBySourceId(ACQ_ID)).thenReturn(Collections.emptyList());
+        when(repository.findByIdWithDatasets(ACQ_ID)).thenReturn(Optional.of(acquisition));
     }
 
     @Test
@@ -274,17 +287,30 @@ class DatasetAcquisitionServiceImplTest {
             service.deleteByIdCascade(ACQ_ID, null);
         }
 
-        verify(datasetService).deleteByIdCascade(11L);
-        verify(datasetService).deleteByIdCascade(12L);
+        verify(datasetService).deleteById(11L, null);
+        verify(datasetService).deleteById(12L, null);
         verify(repository).deleteById(ACQ_ID);
         // the emptiness of the acquisition is never even questioned on this path
         verify(datasetRepository, never()).countByDatasetAcquisitionId(Mockito.anyLong());
+    }
+
+    /**
+     * The examination deletion reports its own progress on a single event: an acquisition deleted
+     * as part of that cascade must not add an event of its own, one per acquisition would only
+     * flood the jobs of the user.
+     */
+    @Test
+    void deleteByIdCascadeOnlyReportsProgressOnTheExaminationEvent() throws Exception {
+        acquisition.setDatasets(List.of(dataset(11L), dataset(12L)));
+        ShanoirEvent examinationEvent = new ShanoirEvent(
+                ShanoirEventType.DELETE_EXAMINATION_EVENT, "7", 1L, "", ShanoirEvent.IN_PROGRESS, 0f, STUDY_ID);
+        examinationEvent.setEventProperties(Map.of("progressMax", "2"));
+
+        service.deleteByIdCascade(ACQ_ID, examinationEvent);
 
         ArgumentCaptor<ShanoirEvent> captor = ArgumentCaptor.forClass(ShanoirEvent.class);
-        verify(shanoirEventService).publishEvent(captor.capture());
-        // without a message and a progress, the job shows up empty and at NaN%
-        assertEquals(Float.valueOf(1f), captor.getValue().getProgress());
-        assertFalse(captor.getValue().getMessage().isEmpty());
+        verify(shanoirEventService, Mockito.atLeastOnce()).publishEvent(captor.capture());
+        assertTrue(captor.getAllValues().stream().allMatch(published -> published == examinationEvent));
     }
 
     @Test
@@ -295,8 +321,91 @@ class DatasetAcquisitionServiceImplTest {
         // before it completes and can not delete the acquisition row itself
         service.delete(acquisition, null);
 
-        verify(datasetService).deleteByIdCascade(11L);
-        verify(datasetService).deleteByIdCascade(12L);
+        verify(datasetService).deleteById(11L, null);
+        verify(datasetService).deleteById(12L, null);
         verify(repository).deleteById(ACQ_ID);
+    }
+
+    /**
+     * An acquisition sent for update, on the same examination as the database one, with other
+     * values and the given extra-data files.
+     */
+    private DatasetAcquisition acquisitionToUpdate(List<String> extraDataFilePathList) {
+        DatasetAcquisition entity = new GenericDatasetAcquisition();
+        entity.setId(ACQ_ID);
+        entity.setExamination(acquisition.getExamination());
+        entity.setSoftwareRelease("new release");
+        entity.setExtraDataFilePathList(extraDataFilePathList);
+        return entity;
+    }
+
+    private void prepareUpdate(boolean canImport, boolean canAdministrate) throws EntityNotFoundException {
+        acquisition.setSoftwareRelease("old release");
+        acquisition.setExtraDataFilePathList(new ArrayList<>(List.of("a.pdf")));
+        when(repository.save(any(DatasetAcquisition.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(datasetSecurityService.hasRightOnDatasetAcquisition(ACQ_ID, "CAN_IMPORT")).thenReturn(canImport);
+        when(datasetSecurityService.hasRightOnDatasetAcquisition(ACQ_ID, "CAN_ADMINISTRATE")).thenReturn(canAdministrate);
+    }
+
+    @Test
+    void updateAsImporterOnlyChangesTheExtraDataFiles() throws Exception {
+        prepareUpdate(true, false);
+
+        try (MockedStatic<KeycloakUtil> keycloakUtil = Mockito.mockStatic(KeycloakUtil.class)) {
+            keycloakUtil.when(KeycloakUtil::getTokenUserId).thenReturn(1L);
+            keycloakUtil.when(KeycloakUtil::getTokenRoles).thenReturn(Set.of("ROLE_USER"));
+
+            DatasetAcquisition updated = service.update(acquisitionToUpdate(new ArrayList<>(List.of("a.pdf", "b.pdf"))));
+
+            assertEquals("old release", updated.getSoftwareRelease());
+            assertEquals(List.of("a.pdf", "b.pdf"), updated.getExtraDataFilePathList());
+        }
+    }
+
+    @Test
+    void updateAsStudyAdministratorWithoutImportRightKeepsTheExtraDataFiles() throws Exception {
+        prepareUpdate(false, true);
+
+        try (MockedStatic<KeycloakUtil> keycloakUtil = Mockito.mockStatic(KeycloakUtil.class)) {
+            keycloakUtil.when(KeycloakUtil::getTokenUserId).thenReturn(1L);
+            keycloakUtil.when(KeycloakUtil::getTokenRoles).thenReturn(Set.of("ROLE_EXPERT"));
+
+            DatasetAcquisition updated = service.update(acquisitionToUpdate(new ArrayList<>()));
+
+            assertEquals("new release", updated.getSoftwareRelease());
+            assertEquals(List.of("a.pdf"), updated.getExtraDataFilePathList());
+            verify(storageService, never()).deleteAcquisitionExtraData(anyLong(), anyString());
+        }
+    }
+
+    @Test
+    void updateAsStudyAdministratorCannotMoveTheAcquisitionToAnotherExamination() throws Exception {
+        prepareUpdate(true, true);
+        Examination otherExamination = new Examination();
+        otherExamination.setId(8L);
+        DatasetAcquisition entity = acquisitionToUpdate(new ArrayList<>(List.of("a.pdf")));
+        entity.setExamination(otherExamination);
+
+        try (MockedStatic<KeycloakUtil> keycloakUtil = Mockito.mockStatic(KeycloakUtil.class)) {
+            keycloakUtil.when(KeycloakUtil::getTokenRoles).thenReturn(Set.of("ROLE_EXPERT"));
+
+            assertThrows(AccessDeniedException.class, () -> service.update(entity));
+            verify(repository, never()).save(any(DatasetAcquisition.class));
+        }
+    }
+
+    @Test
+    void updateWithFilesWithoutImportRightStoresNoFile() throws Exception {
+        prepareUpdate(false, true);
+        MockMultipartFile file = new MockMultipartFile("files", "b.pdf", "application/pdf", new byte[] {1});
+
+        try (MockedStatic<KeycloakUtil> keycloakUtil = Mockito.mockStatic(KeycloakUtil.class)) {
+            keycloakUtil.when(KeycloakUtil::getTokenRoles).thenReturn(Set.of("ROLE_EXPERT"));
+
+            assertThrows(AccessDeniedException.class,
+                    () -> service.update(acquisitionToUpdate(new ArrayList<>(List.of("a.pdf", "b.pdf"))), List.of(file)));
+            verify(storageService, never()).existsAcquisitionExtraData(anyLong(), anyString());
+            verify(repository, never()).save(any(DatasetAcquisition.class));
+        }
     }
 }

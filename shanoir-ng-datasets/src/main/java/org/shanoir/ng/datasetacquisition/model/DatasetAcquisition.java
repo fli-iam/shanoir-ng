@@ -14,6 +14,7 @@
 
 package org.shanoir.ng.datasetacquisition.model;
 
+import java.io.Serial;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,6 +25,7 @@ import org.shanoir.ng.datasetacquisition.model.ct.CtDatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.eeg.EegDatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.mr.MrDatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.pet.PetDatasetAcquisition;
+import org.shanoir.ng.datasetacquisition.model.rt.RtDatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.xa.XaDatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.validation.DatasetsModalityTypeCheck;
 import org.shanoir.ng.examination.model.Examination;
@@ -32,6 +34,7 @@ import org.shanoir.ng.shared.dateTime.LocalDateAnnotations;
 import org.shanoir.ng.shared.quality.QualityTag;
 import org.shanoir.ng.studycard.model.StudyCard;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonSubTypes.Type;
@@ -70,12 +73,14 @@ import jakarta.validation.constraints.NotNull;
     @Type(value = GenericDatasetAcquisition.class, name = "Generic"),
     @Type(value = EegDatasetAcquisition.class, name = "Eeg"),
     @Type(value = BidsDatasetAcquisition.class, name = "BIDS"),
-    @Type(value = XaDatasetAcquisition.class, name = "Xa")})
+    @Type(value = XaDatasetAcquisition.class, name = "Xa"),
+    @Type(value = RtDatasetAcquisition.class, name = "Rt")})
 public abstract class DatasetAcquisition extends AbstractEntity {
 
     /**
      * UID
      */
+    @Serial
     private static final long serialVersionUID = 5487256834701104296L;
 
     /** Related Acquisition Equipment. */
@@ -127,7 +132,7 @@ public abstract class DatasetAcquisition extends AbstractEntity {
     private List<DatasetAcquisition> copies;
 
     /** List of extra files directly attached to the dataset acquisition. */
-    @ElementCollection
+    @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "acquisition_extra_data_file_path", joinColumns = @JoinColumn(name = "dataset_acquisition_id"))
     @Column(name = "path")
     private List<String> extraDataFilePathList;
@@ -149,6 +154,7 @@ public abstract class DatasetAcquisition extends AbstractEntity {
     public DatasetAcquisition() {
     }
 
+    @JsonCreator(mode = JsonCreator.Mode.DISABLED)
     public DatasetAcquisition(DatasetAcquisition other) {
         this.acquisitionEquipmentId = other.acquisitionEquipmentId;
         this.examination = other.examination;

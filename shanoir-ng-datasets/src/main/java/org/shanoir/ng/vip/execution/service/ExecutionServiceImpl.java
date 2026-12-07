@@ -14,10 +14,13 @@
 
 package org.shanoir.ng.vip.execution.service;
 
-import jakarta.annotation.PostConstruct;
-import org.keycloak.representations.AccessTokenResponse;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
 import org.shanoir.ng.dataset.model.Dataset;
-import org.shanoir.ng.dataset.security.DatasetSecurityService;
 import org.shanoir.ng.dataset.service.DatasetService;
 import org.shanoir.ng.processing.dto.ParameterResourceDTO;
 import org.shanoir.ng.processing.repository.DatasetProcessingRepository;
@@ -33,13 +36,14 @@ import org.shanoir.ng.vip.execution.dto.VipExecutionDTO;
 import org.shanoir.ng.vip.executionMonitoring.model.ExecutionMonitoring;
 import org.shanoir.ng.vip.executionMonitoring.model.ExecutionStatus;
 import org.shanoir.ng.vip.executionMonitoring.service.ExecutionMonitoringServiceImpl;
-import org.shanoir.ng.vip.processingResource.service.ProcessingResourceServiceImpl;
 import org.shanoir.ng.vip.output.exception.ResultHandlerException;
+import org.shanoir.ng.vip.processingResource.service.ProcessingResourceServiceImpl;
 import org.shanoir.ng.vip.shared.dto.DatasetParameterDTO;
 import org.shanoir.ng.vip.shared.service.Utils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -49,9 +53,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
-import reactor.core.publisher.Mono;
 
-import java.util.*;
+import jakarta.annotation.PostConstruct;
+import reactor.core.publisher.Mono;
 
 @Service
 public class ExecutionServiceImpl implements ExecutionService {
@@ -64,8 +68,6 @@ public class ExecutionServiceImpl implements ExecutionService {
     private static String shanoirURIScheme;
 
     private final String vipExecutionUri = "/executions";
-
-    private WebClient webClient;
 
     @Value("${vip.uri}")
     private String vipUrl;
@@ -83,23 +85,20 @@ public class ExecutionServiceImpl implements ExecutionService {
     private DatasetService datasetService;
 
     @Autowired
-    private DatasetSecurityService datasetSecurityService;
-
-    @Autowired
     private KeycloakServiceAccountUtils keycloakServiceAccountUtils;
 
     @Autowired
-    private ExecutionTrackingServiceImpl executionTrackingService;
+    private DatasetProcessingRepository datasetProcessingRepository;
 
     @Autowired
-    private DatasetProcessingRepository datasetProcessingRepository;
+    @Qualifier("buffer500")
+    private WebClient webClient;
 
     @Autowired
     private Utils utils;
 
     @PostConstruct
     public void init() {
-        this.webClient = WebClient.create(vipUrl);
         shanoirURIScheme = (shanoirURISchemeLocal.contains(".") ? shanoirURISchemeLocal.substring(0, shanoirURISchemeLocal.indexOf('.')).replaceAll("-", "") : "local") + ":/";
     }
 
@@ -134,7 +133,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     public Mono<VipExecutionDTO> getExecution(String identifier) {
-        String url = vipExecutionUri + "/" + identifier;
+        String url = vipUrl + vipExecutionUri + "/" + identifier;
         return webClient.get()
                 .uri(url)
                 .headers(headers -> headers.addAll(utils.getUserHttpHeaders()))
@@ -149,7 +148,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     public Mono<String> getExecutionStderr(Long processingId) {
         DatasetProcessingRepository.IdentificationData identificationData = datasetProcessingRepository.findIdentificationDataFromProcessingId(processingId);
 
-        String url = vipExecutionUri + "/" + identificationData.getMonitoringIdentifier() + "/jobs/" + identificationData.getMonitoringIndex() + "/stderr";
+        String url = vipUrl + vipExecutionUri + "/" + identificationData.getMonitoringIdentifier() + "/jobs/" + identificationData.getMonitoringIndex() + "/stderr";
         return webClient.get()
                 .uri(url)
                 .headers(headers -> headers.addAll(utils.getUserHttpHeaders()))
@@ -164,7 +163,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     public Mono<String> getExecutionStdout(Long processingId) {
         DatasetProcessingRepository.IdentificationData identificationData = datasetProcessingRepository.findIdentificationDataFromProcessingId(processingId);
 
-        String url = vipExecutionUri + "/" + identificationData.getMonitoringIdentifier() + "/jobs/" + identificationData.getMonitoringIndex() + "/stdout";
+        String url = vipUrl + vipExecutionUri + "/" + identificationData.getMonitoringIdentifier() + "/jobs/" + identificationData.getMonitoringIndex() + "/stdout";
         return webClient.get()
                 .uri(url)
                 .headers(headers -> headers.addAll(utils.getUserHttpHeaders()))
@@ -182,7 +181,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             throw new ResultHandlerException("Failed to get execution details from VIP in [" + attempts + "] attempts", null);
         }
 
-        String url = vipExecutionUri + "/" + identifier + "/summary";
+        String url = vipUrl + vipExecutionUri + "/" + identifier + "/summary";
         HttpHeaders headers = getServiceAccountHttpHeaders();
 
         return webClient.get()
@@ -313,7 +312,7 @@ public class ExecutionServiceImpl implements ExecutionService {
      */
     private Mono<VipExecutionDTO> createExecution(VipExecutionDTO execution) {
         return webClient.post()
-                .uri(vipExecutionUri)
+                .uri(vipUrl + vipExecutionUri)
                 .headers(headers -> headers.addAll(utils.getUserHttpHeaders()))
                 .bodyValue(execution)
                 .retrieve()
@@ -331,12 +330,11 @@ public class ExecutionServiceImpl implements ExecutionService {
      * @throws SecurityException
      */
     private HttpHeaders getServiceAccountHttpHeaders() throws SecurityException {
-        AccessTokenResponse accessTokenResponse = keycloakServiceAccountUtils.getServiceAccountAccessToken();
-        String token = accessTokenResponse.getToken();
-
+        String token = keycloakServiceAccountUtils.getAccessTokenString();
         // init headers with the active access token
         HttpHeaders headers = new HttpHeaders();
         headers.set("Authorization", "Bearer " + token);
         return headers;
     }
+
 }

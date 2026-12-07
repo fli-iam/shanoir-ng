@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Optional;
 
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,9 +37,11 @@ import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.model.DatasetExpression;
 import org.shanoir.ng.dataset.model.DatasetExpressionFormat;
+import org.shanoir.ng.dataset.repository.DatasetRepository;
 import org.shanoir.ng.dataset.security.DatasetSecurityService;
 import org.shanoir.ng.dataset.service.DatasetService;
 import org.shanoir.ng.datasetacquisition.model.mr.MrDatasetAcquisition;
+import org.shanoir.ng.datasetacquisition.repository.DatasetAcquisitionRepository;
 import org.shanoir.ng.datasetacquisition.service.DatasetAcquisitionService;
 import org.shanoir.ng.datasetfile.DatasetFile;
 import org.shanoir.ng.dicom.web.service.DICOMWebService;
@@ -50,9 +53,9 @@ import org.shanoir.ng.processing.model.DatasetProcessing;
 import org.shanoir.ng.processing.repository.DatasetProcessingRepository;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.oauth2.server.resource.autoconfigure.servlet.OAuth2ResourceServerAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
@@ -60,6 +63,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
@@ -74,7 +78,10 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  * UIDs (examinationUID, acquisitionUID, datasetUID), never the real
  * StudyInstanceUID/SeriesInstanceUIDs of the PACS.
  */
-@WebMvcTest(controllers = DICOMWebApiController.class)
+@WebMvcTest(controllers = DICOMWebApiController.class,
+        excludeAutoConfiguration = {
+                OAuth2ResourceServerAutoConfiguration.class
+        })
 @AutoConfigureMockMvc(addFilters = false)
 @ContextConfiguration()
 @Import({ SeriesInstanceUIDHandler.class, StudyInstanceUIDAndSubjectNameHandler.class })
@@ -137,29 +144,35 @@ public class DICOMWebApiControllerTest {
     @Autowired
     private StudyInstanceUIDAndSubjectNameHandler studyInstanceUIDAndSubjectNameHandler;
 
-    @MockBean
+    @MockitoBean
     private DICOMWebService dicomWebServiceMock;
 
-    @MockBean
+    @MockitoBean
     private ExaminationService examinationServiceMock;
 
-    @MockBean
+    @MockitoBean
     private DatasetAcquisitionService datasetAcquisitionServiceMock;
 
-    @MockBean
+    @MockitoBean
+    private DatasetAcquisitionRepository acquisitionRepository;
+
+    @MockitoBean
     private DatasetService datasetServiceMock;
 
-    @MockBean
+    @MockitoBean
+    private DatasetRepository datasetRepository;
+
+    @MockitoBean
     private DatasetProcessingRepository datasetProcessingRepositoryMock;
 
     // required by the STOWRSMultipartRequestFilter, that is part of the web slice
-    @MockBean
+    @MockitoBean
     private DicomSEGAndSRImporterService dicomSEGAndSRImporterServiceMock;
 
-    @MockBean
+    @MockitoBean
     private DicomImporterService dicomImporterServiceMock;
 
-    @MockBean
+    @MockitoBean
     private DatasetSecurityService datasetSecurityServiceMock;
 
     @BeforeEach
@@ -193,19 +206,20 @@ public class DICOMWebApiControllerTest {
         acquisition101.setSeriesInstanceUID(SERIES_UID_ACQ_101);
         acquisition101.setDatasets(List.of(dataset400, dataset500, dataset700));
 
-        given(datasetAcquisitionServiceMock.findByExamination(42L))
+        given(acquisitionRepository.findByExaminationIdWithDatasetsAndDatasetFiles(42L))
                 .willReturn(List.of(acquisition100, acquisition101));
         given(datasetAcquisitionServiceMock.findById(100L)).willReturn(acquisition100);
         given(datasetAcquisitionServiceMock.findById(101L)).willReturn(acquisition101);
-        given(datasetServiceMock.findById(500L)).willReturn(dataset500);
-        given(datasetServiceMock.findById(700L)).willReturn(dataset700);
+        given(acquisitionRepository.findByIdWithDatasetsAndDatasetFiles(101L)).willReturn(Optional.of(acquisition101));
+        given(datasetRepository.findById(500L)).willReturn(Optional.of(dataset500));
+        given(datasetRepository.findById(700L)).willReturn(Optional.of(dataset700));
 
         GenericDataset dataset600 = createDataset(new GenericDataset(), 600L, SERIES_UID_OUTPUT_DATASET_600, "601");
-        given(datasetServiceMock.findById(600L)).willReturn(dataset600);
+        given(datasetRepository.findById(600L)).willReturn(Optional.of(dataset600));
         DatasetProcessing processing = new DatasetProcessing();
         processing.setOutputDatasets(List.of(dataset600));
         given(datasetProcessingRepositoryMock
-                .findAllByInputDatasets_IdIn(argThat(datasetIds -> datasetIds != null && datasetIds.contains(300L))))
+                .findAllByInputDatasets_IdInWithOutputsAndDatasetFile(argThat(datasetIds -> datasetIds != null && datasetIds.contains(300L))))
                 .willReturn(List.of(processing));
 
         given(dicomWebServiceMock.findSeriesOfStudy(STUDY_UID, "", ""))

@@ -16,7 +16,6 @@ import javax.swing.JProgressBar;
 
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.SystemUtils;
-import org.shanoir.ng.exchange.imports.subject.IdentifierCalculator;
 import org.shanoir.ng.importer.dicom.DicomDirGeneratorService;
 import org.shanoir.ng.importer.dicom.DicomDirToModelService;
 import org.shanoir.ng.importer.dicom.ImagesCreatorAndDicomFileAnalyzerService;
@@ -28,6 +27,7 @@ import org.shanoir.ng.importer.model.PseudonymusHashValues;
 import org.shanoir.ng.importer.model.Serie;
 import org.shanoir.ng.shared.dicom.EquipmentDicom;
 import org.shanoir.ng.shared.dicom.InstitutionDicom;
+import org.shanoir.ng.utils.IdentifierCalculator;
 import org.shanoir.uploader.ShUpConfig;
 import org.shanoir.uploader.ShUpOnloadConfig;
 import org.shanoir.uploader.dicom.IDicomServerClient;
@@ -406,6 +406,23 @@ public class ImportUtils {
             return true; // correct equipment found, break for-loop acqEquip
         }
         return false;
+    }
+
+    /**
+     * Check if the given acquisition equipment's serial number matches the DICOM device serial
+     * number, regardless of manufacturer model name - used to pre-select the study card whose
+     * equipment corresponds to the exam being imported.
+     */
+    public static boolean matchesSerialNumber(AcquisitionEquipment acquisitionEquipment, String deviceSerialNumber) {
+        if (acquisitionEquipment == null
+                || acquisitionEquipment.getSerialNumber() == null
+                || acquisitionEquipment.getSerialNumber().isBlank()
+                || deviceSerialNumber == null
+                || deviceSerialNumber.isBlank()) {
+            return false;
+        }
+        return acquisitionEquipment.getSerialNumber().equalsIgnoreCase(deviceSerialNumber)
+                || deviceSerialNumber.contains(acquisitionEquipment.getSerialNumber());
     }
 
     private static boolean checkEquipment(AcquisitionEquipment acquisitionEquipment, String manufacturerModelName, String deviceSerialNumber) {

@@ -58,6 +58,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -90,6 +91,7 @@ public class DicomSEGAndSRImporterService {
     private SolrService solrService;
 
     @Autowired
+    @Lazy
     private DatasetService datasetService;
 
     @Autowired
@@ -142,6 +144,35 @@ public class DicomSEGAndSRImporterService {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Whether a SR or SEG is an annotation of a dataset, that must be linked to it
+     * by this service: every object of the viewer is, and so is any other that names
+     * the series it was made from. A SR or SEG that names none, e.g. a radiation dose
+     * report, has nothing to be linked to and follows the same path as the other
+     * modalities.
+     */
+    public boolean needsSourceDataset(Attributes datasetAttributes, boolean nonOhifRequest) {
+        String studyInstanceUID = datasetAttributes.getString(Tag.StudyInstanceUID);
+        boolean fromOhif = !nonOhifRequest && studyInstanceUID != null
+                && studyInstanceUID.contains(StudyInstanceUIDAndSubjectNameHandler.PREFIX);
+        return fromOhif || referencesSourceDataset(datasetAttributes);
+    }
+
+    private static boolean referencesSourceDataset(Attributes datasetAttributes) {
+        Sequence evidenceSequence = datasetAttributes.getSequence(Tag.CurrentRequestedProcedureEvidenceSequence);
+        if (evidenceSequence != null) {
+            for (Attributes itemEvidenceSequence : evidenceSequence) {
+                Sequence seriesSequence = itemEvidenceSequence.getSequence(Tag.ReferencedSeriesSequence);
+                if (seriesSequence != null && !seriesSequence.isEmpty()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        Sequence referencedSeriesSequence = datasetAttributes.getSequence(Tag.ReferencedSeriesSequence);
+        return referencedSeriesSequence != null && !referencedSeriesSequence.isEmpty();
     }
 
     /**

@@ -14,6 +14,7 @@
 
 package org.shanoir.ng.dataset.model;
 
+import java.io.Serial;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,6 +43,7 @@ public class DatasetExpression extends AbstractEntity {
     /**
      * UID
      */
+    @Serial
     private static final long serialVersionUID = -3269594490145201917L;
 
     /** List of dataset expressions coming from this dataset expression. */
@@ -53,7 +55,7 @@ public class DatasetExpression extends AbstractEntity {
     private LocalDateTime creationDate;
 
     /** Expressed dataset. */
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "dataset_id")
     private Dataset dataset;
 
@@ -82,7 +84,7 @@ public class DatasetExpression extends AbstractEntity {
      * Original dataset expression from which this dataset expression comes
      * from.
      */
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "original_dataset_expression_id")
     private DatasetExpression originalDatasetExpression;
 

@@ -16,12 +16,14 @@ package org.shanoir.ng.studycard;
 
 import org.junit.jupiter.api.Test;
 import org.shanoir.ng.dicom.web.StudyInstanceUIDAndSubjectNameHandler;
+import org.shanoir.ng.study.rights.ampq.RabbitMqStudyUserService;
 import org.shanoir.ng.studycard.model.StudyCard;
 import org.shanoir.ng.studycard.repository.StudyCardRepository;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.Arrays;
 import java.util.Iterator;
@@ -48,11 +50,17 @@ public class StudyCardRepositoryTest {
     @Autowired
     private StudyCardRepository studyCardRepository;
 
-    @MockBean
+    @MockitoBean
     private StudyInstanceUIDAndSubjectNameHandler studyInstanceUIDHandler;
 
+    @MockitoBean
+    private ConnectionFactory connectionFactory;
+
+    @MockitoBean
+    private RabbitMqStudyUserService rabbitMqStudyUserService;
+
     @Test
-    public void findAllTest() throws Exception {
+    public void findAllTest() {
         Iterable<StudyCard> studyCardDb = studyCardRepository.findAll();
         assertThat(studyCardDb).isNotNull();
         int nbStudyCard = 0;
@@ -65,13 +73,13 @@ public class StudyCardRepositoryTest {
     }
 
     @Test
-    public void findByStudyIdInTest() throws Exception {
+    public void findByStudyIdInTest() {
         List<StudyCard> studyCards = studyCardRepository.findByStudyIdIn(Arrays.asList(STUDY_TEST_1_ID));
         assertNotNull(studyCards);
     }
 
     @Test
-    public void findOneTest() throws Exception {
+    public void findOneTest() {
         StudyCard studyCardDb = studyCardRepository.findById(STUDYCARD_TEST_1_ID).orElse(null);
         assertThat(studyCardDb.getName()).isEqualTo(STUDYCARD_TEST_1_DATA);
     }

@@ -17,6 +17,7 @@ package org.shanoir.ng.email;
 import java.io.UnsupportedEncodingException;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,11 +28,14 @@ import java.util.Map.Entry;
 import java.util.Optional;
 
 import org.shanoir.ng.accessrequest.model.AccessRequest;
-import org.shanoir.ng.email.model.DatasetDetail;
+import org.shanoir.ng.email.model.EmailEntityLink;
 import org.shanoir.ng.shared.configuration.RabbitMQConfiguration;
+import org.shanoir.ng.shared.core.model.IdName;
 import org.shanoir.ng.shared.email.DuaDraftWrapper;
 import org.shanoir.ng.shared.email.EmailDatasetImportFailed;
+import org.shanoir.ng.shared.email.EmailDatasetsCopied;
 import org.shanoir.ng.shared.email.EmailDatasetsImported;
+import org.shanoir.ng.shared.email.EmailExtraDataAdded;
 import org.shanoir.ng.shared.email.EmailStudy;
 import org.shanoir.ng.shared.email.EmailStudyUsersAdded;
 import org.shanoir.ng.shared.email.StudyInvitationEmail;
@@ -43,6 +47,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.mail.javamail.MimeMessagePreparator;
@@ -84,6 +89,12 @@ public class EmailServiceImpl implements EmailService {
 
     private static final String STUDY_NAME = "studyName";
 
+    private static final String STUDY_ADDRESS = "studyAddress";
+
+    private static final String EXTENSION_REQUEST_ADDRESS = "extensionRequestAddress";
+
+    private static final String EXTENSION_DATE = "extensionDate";
+
     private static final String SUBJECT = "subject";
 
     private static final String EXAMINATION = "examination";
@@ -97,6 +108,16 @@ public class EmailServiceImpl implements EmailService {
     private static final String QUALITY_CARDS = "quality_cards";
 
     private static final String SERIES = "series";
+
+    private static final String ACQUISITION = "acquisition";
+
+    private static final String FILE_NAMES = "fileNames";
+
+    private static final String DATASET_COUNT = "datasetCount";
+
+    private static final String EXAMINATIONS = "examinations";
+
+    private static final String MORE_EXAMINATIONS = "moreExaminations";
 
     private static final String MOTIVATION = "motivation";
 
@@ -185,7 +206,26 @@ public class EmailServiceImpl implements EmailService {
             messageHelper.setText(content, true);
         };
         mailSender.send(messagePreparator);
+    }
 
+    @Override
+    public void notifyStudyUserWillExpire(IdName study, User user, LocalDate expiration) throws MailException {
+        MimeMessagePreparator messagePreparator = mimeMessage -> {
+            final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
+            this.setFromAdministrator(messageHelper);
+            messageHelper.setTo(user.getEmail());
+            messageHelper.setSubject("Shanoir Study Access Expiration");
+            final Map<String, Object> variables = new HashMap<>();
+            variables.put(FIRSTNAME, user.getFirstName());
+            variables.put(LASTNAME, user.getLastName());
+            variables.put(SERVER_ADDRESS, shanoirServerAddress);
+            variables.put(EXTENSION_REQUEST_ADDRESS, shanoirServerAddress + "study/list?id=" + study.getId() + "&requestExtension=" + study.getId());
+            variables.put(EXPIRATION_DATE, FORMATTER.format(expiration));
+            variables.put(STUDY_NAME, study.getName());
+            final String content = build("notifyStudyUserWillExpire", variables);
+            messageHelper.setText(content, true);
+        };
+        mailSender.send(messagePreparator);
     }
 
     @Override
@@ -236,7 +276,6 @@ public class EmailServiceImpl implements EmailService {
     public void notifyAdminAccountExtensionRequest(User user) {
         // Get admins emails
         final List<String> adminEmails = userRepository.findAdminEmails();
-
         MimeMessagePreparator messagePreparator = mimeMessage -> {
             final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
             this.setFromAdministrator(messageHelper);
@@ -246,6 +285,89 @@ public class EmailServiceImpl implements EmailService {
             variables.put("user", user);
             variables.put(SERVER_ADDRESS, shanoirServerAddress);
             final String content = build("notifyAdminAccountExtensionRequest", variables);
+            messageHelper.setText(content, true);
+        };
+        mailSender.send(messagePreparator);
+    }
+
+    /**
+    * Send a mail to the user when their access request extension is granted
+    */
+    @Override
+    public void notifyUserAccessRequestExtensionGranted(User user, IdName study, LocalDate extensionDate) {
+        MimeMessagePreparator messagePreparator = mimeMessage -> {
+            final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
+            this.setFromAdministrator(messageHelper);
+            messageHelper.setTo(user.getEmail());
+            messageHelper.setSubject("Shanoir Account Extension Granted");
+            final Map<String, Object> variables = new HashMap<>();
+            variables.put(FIRSTNAME, user.getFirstName());
+            variables.put(LASTNAME, user.getLastName());
+            variables.put(SERVER_ADDRESS, shanoirServerAddress);
+            variables.put(STUDY_NAME, study.getName());
+            variables.put(STUDY_ADDRESS, shanoirServerAddress + "study/details/" + study.getId());
+            variables.put(EXTENSION_DATE, extensionDate.format(DateTimeFormatter.ofPattern("dd MMMM yyyy")));
+            final String content = build("notifyUserAccessRequestExtensionGranted", variables);
+            messageHelper.setText(content, true);
+        };
+        mailSender.send(messagePreparator);
+    }
+
+    /**
+    * Send a mail to the study admins when a user access request extension is granted
+    */
+    @Override
+    public void notifyAdminsAccessRequestExtensionGranted(User user, IdName study, LocalDate extensionDate) {
+        final List<String> adminEmails = userRepository.findAdminEmails();
+        MimeMessagePreparator messagePreparator = mimeMessage -> {
+            final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
+            this.setFromAdministrator(messageHelper);
+            messageHelper.setTo(adminEmails.toArray(new String[0]));
+            messageHelper.setSubject("Shanoir Account Extension Granted");
+            final Map<String, Object> variables = new HashMap<>();
+            variables.put(STUDY_NAME, study.getName());
+            variables.put(STUDY_ADDRESS, shanoirServerAddress + "study/details/" + study.getId());
+            variables.put(FIRSTNAME, user.getFirstName());
+            variables.put(LASTNAME, user.getLastName());
+            variables.put(EXTENSION_DATE, extensionDate.format(DateTimeFormatter.ofPattern("dd MMMM yyyy")));
+            final String content = build("notifyAdminsAccessRequestExtensionGranted", variables);
+            messageHelper.setText(content, true);
+        };
+        mailSender.send(messagePreparator);
+    }
+
+    @Override
+    public void notifyUserAccessRequestExtensionRefused(User user, IdName study) {
+        MimeMessagePreparator messagePreparator = mimeMessage -> {
+            final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
+            this.setFromAdministrator(messageHelper);
+            messageHelper.setTo(user.getEmail());
+            messageHelper.setSubject("Shanoir Account Extension Refused");
+            final Map<String, Object> variables = new HashMap<>();
+            variables.put(FIRSTNAME, user.getFirstName());
+            variables.put(LASTNAME, user.getLastName());
+            variables.put(SERVER_ADDRESS, shanoirServerAddress);
+            variables.put(STUDY_NAME, study.getName());
+            final String content = build("notifyUserAccessRequestExtensionRefused", variables);
+            messageHelper.setText(content, true);
+        };
+        mailSender.send(messagePreparator);
+    }
+
+    @Override
+    public void notifyAdminsAccessRequestExtensionRequest(IdName user, IdName study, LocalDate extensionDate) {
+        final List<String> adminEmails = userRepository.findAdminEmails();
+        MimeMessagePreparator messagePreparator = mimeMessage -> {
+            final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
+            this.setFromAdministrator(messageHelper);
+            messageHelper.setTo(adminEmails.toArray(new String[0]));
+            messageHelper.setSubject("Shanoir Account Extension Request");
+            final Map<String, Object> variables = new HashMap<>();
+            variables.put(STUDY_NAME, study.getName());
+            variables.put(SERVER_ADDRESS, shanoirServerAddress);
+            variables.put(FIRSTNAME, user.getName());
+            variables.put(EXTENSION_DATE, extensionDate.format(DateTimeFormatter.ofPattern("dd MMMM yyyy")));
+            final String content = build("notifyAdminsAccessRequestExtensionRequest", variables);
             messageHelper.setText(content, true);
         };
         mailSender.send(messagePreparator);
@@ -292,7 +414,6 @@ public class EmailServiceImpl implements EmailService {
             messageHelper.setText(content, true);
         };
         mailSender.send(messagePreparator);
-
     }
 
     @Override
@@ -346,7 +467,6 @@ public class EmailServiceImpl implements EmailService {
         // Get admins emails
         final List<String> adminEmails = userRepository.findAdminEmails();
         User userAdmin = userRepository.findById(KeycloakUtil.getTokenUserId()).orElse(null);
-
         MimeMessagePreparator messagePreparator = mimeMessage -> {
             final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
             this.setFromAdministrator(messageHelper);
@@ -366,7 +486,6 @@ public class EmailServiceImpl implements EmailService {
     private void notifyAdminAccountRequestDenied(final User user) {
         // Get admins emails
         final List<String> adminEmails = userRepository.findAdminEmails();
-
         MimeMessagePreparator messagePreparator = mimeMessage -> {
             final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
             this.setFromAdministrator(messageHelper);
@@ -384,7 +503,6 @@ public class EmailServiceImpl implements EmailService {
         // Get admins emails
         final List<String> adminEmails = userRepository.findAdminEmails();
         User userAdmin = userRepository.findById(KeycloakUtil.getTokenUserId()).orElse(null);
-
         MimeMessagePreparator messagePreparator = mimeMessage -> {
             final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
             this.setFromAdministrator(messageHelper);
@@ -404,7 +522,6 @@ public class EmailServiceImpl implements EmailService {
     private void notifyAdminExtensionRequestDenied(final User user) {
         // Get admins emails
         final List<String> adminEmails = userRepository.findAdminEmails();
-
         MimeMessagePreparator messagePreparator = mimeMessage -> {
             final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
             this.setFromAdministrator(messageHelper);
@@ -493,15 +610,15 @@ public class EmailServiceImpl implements EmailService {
         // Get the list of recipients
         List<User> admins = (List<User>) this.userRepository.findAllById(generatedMail.getRecipients());
 
-        List<DatasetDetail> datasetLinks = new ArrayList<>();
+        List<EmailEntityLink> datasetLinks = new ArrayList<>();
         for (Entry<Long, String> dataset :  generatedMail.getDatasets().entrySet()) {
-            DatasetDetail detail = new DatasetDetail();
+            EmailEntityLink detail = new EmailEntityLink();
             detail.setName(dataset.getValue());
             detail.setUrl(this.shanoirServerAddress + "dataset/details/" + dataset.getKey());
             datasetLinks.add(detail);
         }
 
-        DatasetDetail examDetail = new DatasetDetail();
+        EmailEntityLink examDetail = new EmailEntityLink();
         examDetail.setName(generatedMail.getExaminationId());
         examDetail.setUrl(shanoirServerAddress + "examination/details/" + generatedMail.getExaminationId());
 
@@ -534,6 +651,96 @@ public class EmailServiceImpl implements EmailService {
     }
 
     @Override
+    public void notifyStudyMembersDatasetsCopied(EmailDatasetsCopied generatedMail) {
+        // Find user that copied the datasets
+        User u = userRepository.findById(generatedMail.getUserId()).orElse(null);
+        String username = u != null ? u.getUsername() : "unknown";
+
+        // Get the list of recipients
+        List<User> recipients = (List<User>) this.userRepository.findAllById(generatedMail.getRecipients());
+
+        List<EmailEntityLink> examinationLinks = new ArrayList<>();
+        if (generatedMail.getExaminations() != null) {
+            for (Entry<Long, String> examination : generatedMail.getExaminations().entrySet()) {
+                EmailEntityLink emailLink = new EmailEntityLink();
+                emailLink.setName(examination.getValue());
+                emailLink.setUrl(shanoirServerAddress + "examination/details/" + examination.getKey());
+                examinationLinks.add(emailLink);
+            }
+        }
+        int moreExaminations = Math.max(0, generatedMail.getTotalExaminations() - examinationLinks.size());
+
+        for (User recipient : recipients) {
+            MimeMessagePreparator messagePreparator = mimeMessage -> {
+                final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
+                this.setFromAdministrator(messageHelper);
+                messageHelper.setTo(recipient.getEmail());
+                messageHelper.setSubject(subject("New datasets copied to " + generatedMail.getStudyName()));
+                final Map<String, Object> variables = new HashMap<>();
+                variables.put(LASTNAME, recipient.getLastName());
+                variables.put(FIRSTNAME, recipient.getFirstName());
+                variables.put(USERNAME, username);
+                variables.put(STUDY_NAME, generatedMail.getStudyName());
+                variables.put(STUDY_ADDRESS, shanoirServerAddress + "study/details/" + generatedMail.getStudyId());
+                variables.put(DATASET_COUNT, generatedMail.getCopiedDatasetCount());
+                variables.put(EXAMINATIONS, examinationLinks);
+                variables.put(MORE_EXAMINATIONS, moreExaminations);
+                variables.put(SERVER_ADDRESS, shanoirServerAddress);
+                final String content = build("notifyStudyMembersDatasetsCopied", variables);
+                messageHelper.setText(content, true);
+            };
+            // Send the message
+            LOG.info("Sending datasets copied mail to {} for study {}", recipient.getUsername(), generatedMail.getStudyId());
+            mailSender.send(messagePreparator);
+        }
+    }
+
+    @Override
+    public void notifyStudyMembersExtraDataAdded(EmailExtraDataAdded generatedMail) {
+        // Find user that added the files
+        User u = userRepository.findById(generatedMail.getUserId()).orElse(null);
+        String username = u != null ? u.getUsername() : "unknown";
+
+        // Get the list of recipients
+        List<User> recipients = (List<User>) this.userRepository.findAllById(generatedMail.getRecipients());
+
+        EmailEntityLink examDetail = new EmailEntityLink();
+        examDetail.setName(generatedMail.getExaminationId());
+        examDetail.setUrl(shanoirServerAddress + "examination/details/" + generatedMail.getExaminationId());
+
+        EmailEntityLink acquisitionDetail = new EmailEntityLink();
+        if (generatedMail.getDatasetAcquisitionId() != null) {
+            acquisitionDetail.setName(generatedMail.getDatasetAcquisitionId());
+            acquisitionDetail.setUrl(shanoirServerAddress + "dataset-acquisition/details/" + generatedMail.getDatasetAcquisitionId());
+        }
+
+        for (User recipient : recipients) {
+            MimeMessagePreparator messagePreparator = mimeMessage -> {
+                final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
+                this.setFromAdministrator(messageHelper);
+                messageHelper.setTo(recipient.getEmail());
+                messageHelper.setSubject(subject("New extra data added to " + generatedMail.getStudyName()));
+                final Map<String, Object> variables = new HashMap<>();
+                variables.put(LASTNAME, recipient.getLastName());
+                variables.put(FIRSTNAME, recipient.getFirstName());
+                variables.put(USERNAME, username);
+                variables.put(STUDY_NAME, generatedMail.getStudyName());
+                variables.put(SUBJECT, generatedMail.getSubjectName());
+                variables.put(EXAMINATION, examDetail);
+                variables.put(EXAM_DATE, generatedMail.getExamDate());
+                variables.put(ACQUISITION, acquisitionDetail);
+                variables.put(FILE_NAMES, generatedMail.getFileNames());
+                variables.put(SERVER_ADDRESS, shanoirServerAddress);
+                final String content = build("notifyStudyMembersExtraDataAdded", variables);
+                messageHelper.setText(content, true);
+            };
+            // Send the message
+            LOG.info("Sending extra data mail to {} for study {}", recipient.getUsername(), generatedMail.getStudyId());
+            mailSender.send(messagePreparator);
+        }
+    }
+
+    @Override
     public void notifyStudyManagerImportFailure(EmailDatasetImportFailed generatedMail) {
         // Find user that imported
         User u = userRepository.findById(generatedMail.getUserId()).orElse(null);
@@ -541,7 +748,7 @@ public class EmailServiceImpl implements EmailService {
         // Get the list of recipients
         List<User> admins = (List<User>) this.userRepository.findAllById(generatedMail.getRecipients());
 
-        DatasetDetail examDetail = new DatasetDetail();
+        EmailEntityLink examDetail = new EmailEntityLink();
         examDetail.setName(generatedMail.getExaminationId());
         examDetail.setUrl(shanoirServerAddress + "examination/details/" + generatedMail.getExaminationId());
 
@@ -719,11 +926,10 @@ public class EmailServiceImpl implements EmailService {
 
     /**
      * Notify a user its study request was refused
-     * @param accessRequest the access request
+     * @param refusedRequest the refused access request
      */
     public void notifyUserRefusedFromStudy(AccessRequest refusedRequest) {
         User user = refusedRequest.getUser();
-
         MimeMessagePreparator messagePreparator = mimeMessage -> {
             final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
             this.setFromAdministrator(messageHelper);
