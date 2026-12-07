@@ -136,7 +136,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                                         @if (mode == 'view' && panelStudyUser.expirationDate) {
                                             {{panelStudyUser.expirationDate | localDateFormatPipe}}
                                             @if (panelStudyUser.userId == getLoggedUserId()) {
-                                                <button class="right-button" (click)="accessRequestService.openAccessExtensionModal(panelStudyUser.expirationDate, study)">
+                                                <button type="button" class="right-button" (click)="accessRequestService.openAccessExtensionModal(panelStudyUser.expirationDate, study)">
                                                     Ask extension
                                                 </button>
                                             }
