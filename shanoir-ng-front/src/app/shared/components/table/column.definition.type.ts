@@ -45,6 +45,9 @@ export type ColumnDefinition = {
     /** hide the column */
     hidden?: boolean,
 
+    /** don't print the header name in the table header (ie icon columns), it is still used in the columns settings, the header tooltip and the CSV export */
+    hideHeaderName?: boolean,
+
     /** a list or a function that return a list of possible values for using a select box as an input for ths column in edit mode */
     possibleValues?: any[] | ((item: any) => any[]),
 
@@ -87,11 +90,17 @@ export type ColumnDefinition = {
     onEdit?: (item: any, fieldValue: any) => void,
 
     /** custom graphics of the cell */
-    cellGraphics?: (item) => {color?: string, backgroundColor?: string, tag?: boolean, awesome?: string},
+    cellGraphics?: (item: any) => {color?: string, backgroundColor?: string, tag?: boolean, awesome?: string},
 
     /** enable text wrapping for this column */
     wrap?: boolean;
 
     /** adds a download button in the cell */
     download?: (item: any) => void;
+
+    /** condition for displaying the download button */
+    downloadCondition?: (item: any) => boolean;
+
+    /** builds the route string that will be used when clicking a link in the cell */
+    link?: (item: any) => string;
 }

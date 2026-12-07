@@ -23,14 +23,13 @@ import org.shanoir.ng.shared.core.model.IdName;
 import org.shanoir.ng.shared.model.Subject;
 import org.shanoir.ng.shared.repository.SubjectRepository;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
-import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitHandler;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Service for rabbit MQ communications concerning Examination.
@@ -54,14 +53,13 @@ public class RabbitMqExaminationService {
 
     @RabbitListener(queues = RabbitMQConfiguration.EXAMINATION_CREATION_QUEUE, containerFactory = "multipleConsumersFactory")
     @RabbitHandler
-    @Transactional()
-    public Long createExamination(Message message) {
+    @Transactional
+    public Long createExamination(Examination exam) {
         try {
-            Examination exam = mapper.readValue(message.getBody(), Examination.class);
             Subject subj = exam.getSubject();
             subj.setStudy(exam.getStudy());
             Optional<Subject> dbSubject = subjectRepository.findById(subj.getId());
-            if (!dbSubject.isPresent()) {
+            if (dbSubject.isEmpty()) {
                 subjectRepository.save(subj);
             }
             exam = examRepo.save(exam);

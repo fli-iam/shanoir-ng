@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import javax.swing.JTabbedPane;
@@ -22,9 +23,9 @@ import javax.swing.SwingWorker;
 
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.time.DateUtils;
-import org.shanoir.ng.exchange.imports.subject.IdentifierCalculator;
 import org.shanoir.ng.importer.dicom.ImagesCreatorAndDicomFileAnalyzerService;
 import org.shanoir.ng.importer.model.ImportJob;
+import org.shanoir.ng.importer.model.ImportJobBase;
 import org.shanoir.ng.importer.model.Patient;
 import org.shanoir.ng.importer.model.PatientVerification;
 import org.shanoir.ng.importer.model.Serie;
@@ -33,6 +34,7 @@ import org.shanoir.ng.importer.model.Subject;
 import org.shanoir.ng.importer.model.UploadState;
 import org.shanoir.ng.shared.dateTime.DateTimeUtils;
 import org.shanoir.ng.shared.dicom.EquipmentDicom;
+import org.shanoir.ng.utils.IdentifierCalculator;
 import org.shanoir.ng.utils.Utils;
 import org.shanoir.uploader.ShUpConfig;
 import org.shanoir.uploader.dicom.IDicomServerClient;
@@ -204,13 +206,27 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
         // DownloadOrCopyRunnable sets patient and study to NULL: reduce size of import-job.json
         LocalDate studyDate = importJob.getStudy().getStudyDate();
         String studyDescription = importJob.getStudy().getStudyDescription();
-        HashMap<String, ImportJob> downloadImportJobs = new HashMap<String, ImportJob>();
+        HashMap<String, ImportJobBase> downloadImportJobs = new HashMap<String, ImportJobBase>();
         downloadImportJobs.put(importJob.getStudy().getStudyInstanceUID(), importJob);
         Runnable downloadOrCopyRunnable = new DownloadOrCopyRunnable(true, true, importFromTableWindow.frame, importFromTableWindow.downloadProgressBar,  dicomServerClient, dicomFileAnalyzer,  null, downloadImportJobs);
         Thread downloadThread = new Thread(downloadOrCopyRunnable);
+        AtomicReference<Throwable> downloadError = new AtomicReference<>();
+        downloadThread.setUncaughtExceptionHandler((thread, throwable) -> downloadError.set(throwable));
         downloadThread.start();
         // Wait for thread to finish
         downloadThread.join();
+        // Stop here if the download failed, before creating subject and examination on the server
+        if (downloadError.get() != null || importJob.getUploadState() != UploadState.READY) {
+            if (downloadError.get() != null) {
+                logger.error("Download from PACS failed: " + downloadError.get().getMessage(), downloadError.get());
+            }
+            importJob.setUploadState(UploadState.ERROR);
+            importJob.setErrorMessage(resourceBundle.getString("shanoir.uploader.import.table.error.pacs.copy"));
+            line[6] = importJob.getErrorMessage();
+            csvWriter.addExaminationLine(false, line);
+            logger.error(importJob.getErrorMessage());
+            return false;
+        }
 
         EquipmentDicom equipmentDicom = getAndCheckEquipmentDicom(importJob);
         if (equipmentDicom == null) {
@@ -256,12 +272,15 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
 
         // With or without study card: we might require the creation of
         // a center and/or an acquisition equipment
-        Long centerId = null;
+        Long centerId = importJob.getCenterId();
         AcquisitionEquipment equipment = null;
         if (studyCard == null) {
-            Center center = ImportUtils.findOrCreateCenterWithInstitutionDicom(importJob.getFirstSelectedSerie().getInstitution(), studyREST.getId());
-            centerId = center.getId();
-            equipment = ImportUtils.findOrCreateEquipmentWithEquipmentDicom(equipmentDicom, center);
+            if (centerId == null) {
+                Center center = ImportUtils.findOrCreateCenterWithInstitutionDicom(
+                        importJob.getFirstSerieWithInstitutionAndEquipment().getInstitution(), studyREST.getId());
+                centerId = center.getId();
+            }
+            equipment = ImportUtils.findOrCreateEquipmentWithEquipmentDicom(equipmentDicom, centerId);
             if (equipment != null) {
                 acquisitionEquipments.add(equipment);
             } else {
@@ -322,7 +341,7 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
         // Profile OFSEP: in Excel table: SHANOIR_SUBJECT_NAME column is ignored
         } else {
             try {
-                subjectREST = shanoirUploaderServiceClientNG.findSubjectBySubjectIdentifier(subject.getIdentifier());
+                subjectREST = shanoirUploaderServiceClientNG.findSubjectByStudyIdAndSubjectIdentifier(studyREST.getId(), subject.getIdentifier());
                 // If the name does not match, change the subjectStudyIdentifier for this study
                 if (subjectREST != null && !subjectREST.getName().equals(importJob.getSubjectName())) {
                     subjectStudyIdentifier = importJob.getSubjectName();
@@ -346,9 +365,15 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
         }
         importJob.setSubjectName(subjectREST.getName());
 
-        logger.info("Search existing examinations for subject: a) same date: user has to finish import b) new date: create examination.");
+        logger.info("Search existing examinations for subject: a) same date and comment: user has to finish import b) new date or comment: create examination.");
         line[4] = importJob.getSubjectName();
         line[5] = studyDate.format(DateTimeUtils.FORMATTER);
+        boolean tableExamCommentFound = false;
+        // If column SHANOIR_EXAM_COMMENT is not empty we set the examination comment to this value
+        if (importJob.getExaminationComment() != null && !importJob.getExaminationComment().isEmpty()) {
+            studyDescription = importJob.getExaminationComment();
+            tableExamCommentFound = true;
+        }
         try {
             List<Examination> examinations = shanoirUploaderServiceClientNG.findExaminationsBySubjectId(subjectREST.getId());
             if (examinations != null && !examinations.isEmpty()) {
@@ -357,13 +382,14 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
                     .collect(Collectors.toList());
                 for (Iterator<Examination> iterator = examinationsFilteredByStudy.iterator(); iterator.hasNext();) {
                     Examination examination = (Examination) iterator.next();
-                    // Existing exam found with the same study date: stop importJob and take next one
+                    // Existing exam found with the same study date and comment: stop importJob and take next one
                     Date examinationDate = examination.getExaminationDate();
                     LocalDate examinationLocalDate = examinationDate.toInstant()
                         .atZone(ZoneId.systemDefault())
                         .toLocalDate();
-                    if (examinationLocalDate.equals(studyDate)) {
-                        logger.info("Import job only downloaded, manual user decision needed: existing examination with the same date.");
+                        // We create a new examination only if dates are different or if column SHANOIR_EXAM_COMMENT is not empty and comments are different
+                    if (examinationLocalDate.equals(studyDate) && (!tableExamCommentFound || examination.getComment().equals(studyDescription))) {
+                        logger.info("Import job only downloaded, manual user decision needed: existing examination with the same date and same comment.");
                         csvWriter.addExaminationLine(false, line);
                         return false;
                     }
@@ -378,10 +404,6 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
         logger.info("Create examination.");
         Instant studyDateInstant = studyDate.atStartOfDay(ZoneId.systemDefault()).toInstant();
         Date studyDateDate = Date.from(studyDateInstant);
-        // If column SHANOIR_EXAM_COMMENT is not empty we set the examination comment to this value
-        if (importJob.getExaminationComment() != null || !importJob.getExaminationComment().isEmpty()) {
-            studyDescription = importJob.getExaminationComment();
-        }
         boolean agreeWithDataReuse = importJob.getExaminationDataReuseAgreement();
         Examination examination = ImportUtils.createExamination(studyREST, subjectREST, studyDateDate, studyDescription, centerId, agreeWithDataReuse);
         if (examination == null) {
@@ -393,12 +415,10 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
         }
 
         logger.info("Prepare import job in thread: pseudonymize DICOM files, write import-job.json");
-        importJob.setDicomQuery(null); // clean up, as not necessary anymore
-        importJob.setPatientVerification(null); // avoid sending patient info to server
-        ImportUtils.prepareImportJob(importJob, subjectREST.getName(), subjectREST.getId(),
+        ImportUtils.prepareImportJob(importJob, subjectREST,
             examination.getId(), examination.getStudyInstanceUID(), studyREST, studyCard, equipment);
         File importJobFile = new File(importJob.getWorkFolder() + File.separator + ShUpConfig.IMPORT_JOB_JSON);
-        Runnable importRunnable = new ImportFinishRunnable(importJobFile.getParentFile(), importJob, subjectREST.getName());
+        Runnable importRunnable = new ImportFinishRunnable(importJobFile.getParentFile(), importJob);
         Thread importThread = new Thread(importRunnable);
         importThread.start();
         while (importThread.isAlive()) {
@@ -408,8 +428,8 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
         return true;
     }
 
-    private EquipmentDicom getAndCheckEquipmentDicom(ImportJob importJob) {
-        EquipmentDicom equipmentDicom = importJob.getFirstSelectedSerie().getEquipment();
+    private EquipmentDicom getAndCheckEquipmentDicom(ImportJobBase importJob) {
+        EquipmentDicom equipmentDicom = importJob.getFirstSerieWithInstitutionAndEquipment().getEquipment();
         String manufacturerName = equipmentDicom.getManufacturer();
         String manufacturerModelName = equipmentDicom.getManufacturerModelName();
         String deviceSerialNumber = equipmentDicom.getDeviceSerialNumber();
@@ -516,7 +536,9 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
             importJob.setErrorMessage(resourceBundle.getString("shanoir.uploader.import.table.error.missing.data"));
             return false;
         }
-        importJob.setSelectedSeries(selectedSeries);
+        importJob.setSeries(selectedSeries);
+        // PACS query result is not needed anymore: avoid writing it into import-job.json
+        importJob.setPatients(null);
         return true;
     }
 

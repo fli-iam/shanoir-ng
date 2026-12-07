@@ -14,23 +14,18 @@
 
 package org.shanoir.ng;
 
-import com.fasterxml.jackson.core.Version;
-import com.fasterxml.jackson.databind.Module;
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.data.web.config.EnableSpringDataWebSupport;
+import org.springframework.scheduling.annotation.EnableScheduling;
+
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.info.Info;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.servers.Server;
-import org.shanoir.ng.shared.paging.PageSerializer;
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.context.annotation.Bean;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.web.config.EnableSpringDataWebSupport;
-import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * Shanoir-NG microservice datasets application.
+ * Datasets microservice.
  */
 @SpringBootApplication
 @EnableSpringDataWebSupport
@@ -40,17 +35,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         servers = @Server(url = "/shanoir-ng/datasets", description = "Datasets"),
         security = { @SecurityRequirement(name = "BearerAuth"), @SecurityRequirement(name = "OAuth2Auth") }
 )
-
 public class ShanoirDatasetApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(ShanoirDatasetApplication.class, args);
     }
 
-    @Bean
-    public Module jacksonPageWithJsonViewModule() {
-        SimpleModule module = new SimpleModule("jackson-page-with-jsonview", Version.unknownVersion());
-        module.addSerializer(PageImpl.class, new PageSerializer());
-        return module;
-    }
 }

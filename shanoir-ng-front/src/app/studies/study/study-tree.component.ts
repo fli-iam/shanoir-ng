@@ -11,11 +11,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
  */
-import { Component, ElementRef, HostListener, OnDestroy, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
-import { DatasetCopyDialogService } from 'src/app/shared/components/dataset-copy-dialog/dataset-copy-dialog.service';
+import { DatasetCopyDialogService } from '@app/shared/components/dataset-copy-dialog/dataset-copy-dialog.service';
 
 import { TaskState } from '../../async-tasks/task.model';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
@@ -26,6 +26,8 @@ import { ExecutionDataService } from '../../vip/execution.data-service';
 import { DatasetService } from '../../datasets/shared/dataset.service';
 import { RightsError } from '../../shared/models/error.model';
 import { environment } from "../../../environments/environment";
+import { DoubleAwesomeComponent } from '../../shared/double-awesome/double-awesome.component';
+import { StudyNodeComponent } from '../tree/study-node.component';
 
 import { TreeService } from './tree.service';
 
@@ -33,7 +35,8 @@ import { TreeService } from './tree.service';
     selector: 'study-tree',
     templateUrl: 'study-tree.component.html',
     styleUrls: ['study-tree.component.css'],
-    standalone: false
+    changeDetection: ChangeDetectionStrategy.Eager,
+    imports: [DoubleAwesomeComponent, StudyNodeComponent]
 })
 
 export class StudyTreeComponent implements OnDestroy {
@@ -44,6 +47,7 @@ export class StudyTreeComponent implements OnDestroy {
     protected downloadState: TaskState;
     canOpenDicomSingleExam: boolean = false;
     canOpenDicomMultiExam: boolean = false;
+    canOpenEeg: boolean = false;
     protected loaded: boolean = false;
     private subscriptions: Subscription[] = [];
     subjectNodes: SubjectNodeComponent[] = [];
@@ -96,8 +100,8 @@ export class StudyTreeComponent implements OnDestroy {
 
     get selectionEmpty(): boolean {
         return !this.loaded || (
-            !(this.selectedDatasetNodes?.length > 0) 
-            && !(this.selectedAcquisitionNodes?.length > 0) 
+            !(this.selectedDatasetNodes?.length > 0)
+            && !(this.selectedAcquisitionNodes?.length > 0)
             && !(this.selectedExaminationNodes?.length > 0)
         );
     }
@@ -135,7 +139,7 @@ export class StudyTreeComponent implements OnDestroy {
         });
     }
 
-    getSelectedDatasetIdsIncludingExamAndAcq(mustHaveRight?: 'download'): Promise<Set<number>> /* throws RightsError */ {        
+    getSelectedDatasetIdsIncludingExamAndAcq(mustHaveRight?: 'download'): Promise<Set<number>> /* throws RightsError */ {
         // Check directly selected datasets for download rights
         if (mustHaveRight === 'download' && this.selectedDatasetNodes.find(dsNode => !dsNode.canDownload)) {
             return Promise.reject(new RightsError());
@@ -161,6 +165,14 @@ export class StudyTreeComponent implements OnDestroy {
     }
 
     openInViewer() {
+        const deniedNodes = [...(this.selectedExaminationNodes || []), ...(this.selectedAcquisitionNodes || [])]
+            .filter(node => !node.canDownload);
+        if (deniedNodes.length > 0) {
+            this.dialogService.error('error', 'Sorry, you don\'t have the right to view all the data you have selected.'
+                + ' You must have DOWNLOAD right on all the studies of the selected examinations and acquisitions to open them in the viewer.'
+            );
+            return;
+        }
         const studies: Set<string> = new Set();
         const series: Set<string> = new Set();
         if (this.selectedExaminationNodes?.length > 0) {
@@ -171,10 +183,30 @@ export class StudyTreeComponent implements OnDestroy {
             this.selectedAcquisitionNodes.forEach(acq => studies.add('1.4.9.12.34.1.8527.' + acq.parent.id));
         }
         if ((series.size == 0 && studies.size > 0) || studies.size > 1) {
-            window.open(environment.viewerUrl + '/viewer?StudyInstanceUIDs=' + Array.from(studies).join(','), '_blank');
+            window.open(environment.ohifUrl + '/viewer?StudyInstanceUIDs=' + Array.from(studies).join(','), '_blank');
         } else if (series.size > 0 && studies.size == 1) {
-            window.open(environment.viewerUrl + '/viewer?StudyInstanceUIDs=' + Array.from(studies).join(',') + '&SeriesInstanceUIDs=' + Array.from(series).join(','), '_blank');
+            window.open(environment.ohifUrl + '/viewer?StudyInstanceUIDs=' + Array.from(studies).join(',') + '&SeriesInstanceUIDs=' + Array.from(series).join(','), '_blank');
         }
+    }
+
+    openInVidepe() {
+        if (!this.canOpenEeg) return;
+        window.open(environment.videpeUrl + '/videpe/?examinationId=' + this.selectedExaminationNodes[0].id, '_blank');
+    }
+
+    // Not awaited: the EEG viewer button is enabled once the exam datasets are loaded
+    private checkEEG(): void {
+        this.canOpenEeg = false;
+        if (this.selectedExaminationNodes.length != 1 || !this.selectedExaminationNodes[0].canDownload) return;
+        const examId: number = this.selectedExaminationNodes[0].id;
+        this.datasetService.getByExaminationId(examId)
+            .then(datasets => {
+                // ignore the response if the selection changed meanwhile
+                if (this.selectedExaminationNodes.length == 1 && this.selectedExaminationNodes[0].id == examId) {
+                    this.canOpenEeg = datasets.some(ds => String(ds.type).toUpperCase() == 'EEG');
+                }
+            })
+            .catch(() => this.canOpenEeg = false);
     }
 
     onSelectedChange(study: StudyNode) {
@@ -200,16 +232,16 @@ export class StudyTreeComponent implements OnDestroy {
         this.selectedAcquisitionNodes = acqNodes;
         this.selectedExaminationNodes = examNodes;
         this.canOpenDicomMultiExam = this.canOpenDicomSingleExam = false;
- 
+
         if (this.selectedExaminationNodes.length == 0) {
             if (this.selectedAcquisitionNodes.length > 0) {
                 this.canOpenDicomSingleExam = (!this.selectedAcquisitionNodes.find(acqNode => acqNode.parent.id != this.selectedAcquisitionNodes[0]?.parent.id));
                 this.canOpenDicomMultiExam = !this.canOpenDicomSingleExam;
-            } 
+            }
         }
         else if (this.selectedExaminationNodes.length == 1) {
             if (this.selectedAcquisitionNodes.length > 0) {
-                this.canOpenDicomSingleExam = 
+                this.canOpenDicomSingleExam =
                     (!this.selectedAcquisitionNodes.find(acqNode => acqNode.parent.id != this.selectedAcquisitionNodes[0]?.parent.id || acqNode.parent.id != this.selectedExaminationNodes[0].id));
                     this.canOpenDicomMultiExam = !this.canOpenDicomSingleExam;
             } else {
@@ -219,7 +251,7 @@ export class StudyTreeComponent implements OnDestroy {
             this.canOpenDicomSingleExam = false;
             this.canOpenDicomMultiExam = true;
         }
-        
+        this.checkEEG();
     }
 
     private searchSelectedInDatasetNodes(dsNodes: DatasetNode[] | 'UNLOADED'): DatasetNode[] {
@@ -253,5 +285,3 @@ export class StudyTreeComponent implements OnDestroy {
     }
 
 }
-
-

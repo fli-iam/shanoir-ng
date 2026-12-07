@@ -20,10 +20,10 @@ import org.shanoir.ng.download.AcquisitionAttributes;
 import org.shanoir.ng.studycard.model.assignment.DatasetAcquisitionAssignment;
 import org.shanoir.ng.studycard.model.assignment.DatasetAssignment;
 import org.shanoir.ng.studycard.model.assignment.StudyCardAssignment;
+import org.shanoir.ng.studycard.model.condition.AcqDICOMConditionOnDatasets;
 import org.shanoir.ng.studycard.model.condition.AcqMetadataCondOnAcq;
 import org.shanoir.ng.studycard.model.condition.AcqMetadataCondOnDatasets;
-import org.shanoir.ng.studycard.model.condition.StudyCardCondition;
-import org.shanoir.ng.studycard.model.condition.StudyCardDICOMConditionOnDatasets;
+import org.shanoir.ng.studycard.model.condition.CardCondition;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
 
@@ -46,13 +46,14 @@ public class DatasetAcquisitionRule extends StudyCardRule<DatasetAcquisition> {
 
     private boolean conditionsfulfilled(AcquisitionAttributes<?> dicomAttributes, DatasetAcquisition acquisition) {
         boolean fulfilled = true;
-        for (StudyCardCondition condition : getConditions()) {
-            if (condition instanceof StudyCardDICOMConditionOnDatasets) {
-                fulfilled &= ((StudyCardDICOMConditionOnDatasets) condition).fulfilled(dicomAttributes);
-            } else if (condition instanceof AcqMetadataCondOnAcq) {
-                fulfilled &= ((AcqMetadataCondOnAcq) condition).fulfilled(acquisition);
-            } else if (condition instanceof AcqMetadataCondOnDatasets) {
-                fulfilled &= ((AcqMetadataCondOnDatasets) condition).fulfilled(acquisition.getDatasets());
+        for (CardCondition condition : getConditions()) {
+            if (condition instanceof AcqDICOMConditionOnDatasets datasets1) {
+                fulfilled &= datasets1.fulfilled(dicomAttributes);
+            } else if (condition instanceof AcqMetadataCondOnAcq acq) {
+                fulfilled &= acq.fulfilled(acquisition);
+            } else if (condition instanceof AcqMetadataCondOnDatasets datasets) {
+                // report is set to null here because study cards are not used to generate reports
+                fulfilled &= datasets.fulfilled(acquisition.getDatasets(), null);
             } else {
                 throw new IllegalStateException("There might be an unimplemented condition type here. Condition class : " + condition.getClass());
             }
@@ -62,12 +63,12 @@ public class DatasetAcquisitionRule extends StudyCardRule<DatasetAcquisition> {
 
     private void applyAssignments(DatasetAcquisition acquisition) {
         for (StudyCardAssignment<?> assignment : getAssignments()) {
-            if (assignment instanceof DatasetAssignment) {
+            if (assignment instanceof DatasetAssignment datasetAssignment) {
                 for (Dataset dataset : acquisition.getDatasets()) {
-                    ((DatasetAssignment) assignment).apply(dataset);
+                    datasetAssignment.apply(dataset);
                 }
-            } else if (assignment instanceof DatasetAcquisitionAssignment) {
-                ((DatasetAcquisitionAssignment) assignment).apply(acquisition);
+            } else if (assignment instanceof DatasetAcquisitionAssignment acquisitionAssignment) {
+                acquisitionAssignment.apply(acquisition);
             } else throw new IllegalArgumentException("Unimplemented assignment type");
         }
     }

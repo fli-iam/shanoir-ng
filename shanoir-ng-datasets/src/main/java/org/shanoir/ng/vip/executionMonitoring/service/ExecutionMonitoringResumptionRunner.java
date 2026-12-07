@@ -35,9 +35,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 @Profile("!test")
@@ -70,11 +69,19 @@ public class ExecutionMonitoringResumptionRunner implements ApplicationRunner {
      * @throws SecurityException
      */
     @Override
-    public void run(ApplicationArguments args) throws EntityNotFoundException, SecurityException, JsonProcessingException {
-        try {
+    public void run(ApplicationArguments args) throws EntityNotFoundException, SecurityException {
+        try { // Execution resumption
             SecurityContextUtil.initAuthenticationContext("ROLE_ADMIN");
             List<ExecutionMonitoring> runningMonitorings = executionMonitoringRepository.findByStatus(ExecutionStatus.RUNNING);
             for (ExecutionMonitoring monitoring : runningMonitorings) {
+                if (monitoring.getIdentifier() == null) {
+                    // No VIP identifier yet, so there is nothing to poll: skip it. This is NOT necessarily a dead
+                    // execution. ExecutionTemplateRunner also runs at startup and launches auto-executions for newly
+                    // imported acquisitions; such an execution is briefly RUNNING with a null identifier until VIP
+                    // returns it. We must leave it alone (do not mark it failed) or we would kill a live execution.
+                    LOG.debug("Skipping resumption of monitoring [{}]: no VIP identifier yet (not submitted, or being launched concurrently).", monitoring.getName());
+                    continue;
+                }
                 List<ShanoirEvent> events;
                 String eventsAsString = (String) rabbitTemplate.convertSendAndReceive(RabbitMQConfiguration.EXECUTION_MONITORING_TASK, monitoring.getId());
                 if (eventsAsString == null || eventsAsString.isEmpty()) {
@@ -86,7 +93,7 @@ public class ExecutionMonitoringResumptionRunner implements ApplicationRunner {
                 for (ShanoirEvent event : events) {
                     try {
                         executionService.getExecutionAsServiceAccount(1, monitoring.getIdentifier()).block();
-                        executionMonitoringService.startMonitoringJob(monitoring, event);
+                        executionMonitoringService.startMonitoringJob(monitoring, event, null);
                         LOG.info("Monitoring of VIP execution [{}] resumed", monitoring.getName());
                     } catch (Exception e) {
                         LOG.error("Monitoring resumption of VIP execution [" + monitoring.getName() + "," + monitoring.getIdentifier() + "] failed.");
@@ -94,7 +101,7 @@ public class ExecutionMonitoringResumptionRunner implements ApplicationRunner {
                 }
             }
         } catch (Exception ignored) {
-            //Try-catch is only for dodging container shutdown if exception is raised (due to @Component state)
+             //Try-catch is only for dodging container shutdown if exception is raised (due to @Component state)
         }
     }
 }

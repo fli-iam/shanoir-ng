@@ -14,16 +14,17 @@
 
 package org.shanoir.ng.study.model;
 
+import java.io.Serial;
+
 import org.shanoir.ng.shared.hateoas.HalEntity;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
 
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
-import jakarta.validation.constraints.NotNull;
 
 /**
  * Study Extra Details.
@@ -38,6 +39,7 @@ public class StudyExtraDetails extends HalEntity {
     /**
      * UID
      */
+    @Serial
     private static final long serialVersionUID = 1L;
 
     @JsonBackReference
@@ -46,7 +48,6 @@ public class StudyExtraDetails extends HalEntity {
     private Study study;
 
     /** Expected number of subjects. */
-    @NotNull
     @Column(name = "expected_nb_of_subjects")
     private Long expectedNbOfSubjects;
 
@@ -59,7 +60,6 @@ public class StudyExtraDetails extends HalEntity {
     private Float estimatedTotalVolume;
 
     /** Expected number of centers. */
-    @NotNull
     @Column(name = "expected_nb_of_centers")
     private Long expectedNbOfCenters;
 
@@ -72,12 +72,10 @@ public class StudyExtraDetails extends HalEntity {
     private Integer inclusionRateUnit;
 
     /** Sponsor ID. */
-    @NotNull
     @Column(name = "sponsor")
     private String sponsor;
 
     /** Principal investigator ID. */
-    @NotNull
     @Column(name = "principal_investigator")
     private String principalInvestigator;
 

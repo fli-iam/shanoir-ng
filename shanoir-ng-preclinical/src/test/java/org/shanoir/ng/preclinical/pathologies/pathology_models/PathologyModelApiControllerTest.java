@@ -31,15 +31,16 @@ import org.shanoir.ng.preclinical.pathologies.PathologyService;
 import org.shanoir.ng.shared.error.FieldErrorMap;
 import org.shanoir.ng.shared.event.ShanoirEventService;
 import org.shanoir.ng.shared.exception.ShanoirException;
+import org.shanoir.ng.storage.StorageService;
 import org.shanoir.ng.utils.PathologyModelUtil;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
@@ -52,7 +53,10 @@ import com.google.gson.GsonBuilder;
  * @author sloury
  *
  */
-@WebMvcTest(controllers = PathologyModelApiController.class)
+@WebMvcTest(controllers = PathologyModelApiController.class,
+        excludeAutoConfiguration = {
+                org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerAutoConfiguration.class
+        })
 @AutoConfigureMockMvc(addFilters = false)
 @ContextConfiguration(classes = ShanoirPreclinicalApplication.class)
 @ActiveProfiles("test")
@@ -69,20 +73,23 @@ public class PathologyModelApiControllerTest {
     @Autowired
     private MockMvc mvc;
 
-    @MockBean
+    @MockitoBean
     private PathologyModelService modelServiceMock;
 
-    @MockBean
+    @MockitoBean
     private PathologyService pathologyServiceMock;
 
-    @MockBean
+    @MockitoBean
     private ShanoirEventService eventService;
 
-    @MockBean
+    @MockitoBean
     private PathologyModelUniqueValidator uniqueValidator;
 
-    @MockBean
+    @MockitoBean
     private PathologyModelEditableByManager editableOnlyValidator;
+
+    @MockitoBean
+    private StorageService storageService;
 
     @TempDir
     private File tempFolder;
@@ -91,7 +98,7 @@ public class PathologyModelApiControllerTest {
     public void setup() throws ShanoirException {
         File tmpFolder = new File(tempFolder, "/tmp/");
         tmpFolder.mkdirs();
-        System.setProperty("preclinical.uploadExtradataFolder", tmpFolder.getAbsolutePath());
+        System.setProperty("storage.file-system.datasets-data", tmpFolder.getAbsolutePath());
         gson = new GsonBuilder().setDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").create();
 
         doNothing().when(modelServiceMock).deleteById(1L);

@@ -44,8 +44,10 @@ import org.shanoir.ng.dataset.security.DatasetSecurityService;
 import org.shanoir.ng.dataset.service.CreateStatisticsService;
 import org.shanoir.ng.dataset.service.DatasetDownloaderServiceImpl;
 import org.shanoir.ng.dataset.service.DatasetService;
+import org.shanoir.ng.datasetacquisition.dto.mapper.ExaminationDatasetAcquisitionMapper;
 import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.mr.MrDatasetAcquisition;
+import org.shanoir.ng.datasetacquisition.service.DatasetAcquisitionService;
 import org.shanoir.ng.dicom.web.StudyInstanceUIDAndSubjectNameHandler;
 import org.shanoir.ng.download.WADODownloaderService;
 import org.shanoir.ng.examination.model.Examination;
@@ -64,6 +66,7 @@ import org.shanoir.ng.shared.repository.SubjectRepository;
 import org.shanoir.ng.shared.security.ControllerSecurityService;
 import org.shanoir.ng.shared.service.SubjectService;
 import org.shanoir.ng.solr.service.SolrService;
+import org.shanoir.ng.storage.StorageService;
 import org.shanoir.ng.tag.mapper.StudyTagMapper;
 import org.shanoir.ng.tag.service.StudyTagService;
 import org.shanoir.ng.utils.ModelsUtil;
@@ -71,15 +74,16 @@ import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.oauth2.server.resource.autoconfigure.servlet.OAuth2ResourceServerAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Unit tests for dataset controller.
@@ -87,7 +91,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * @author msimon
  *
  */
-@WebMvcTest(controllers = DatasetApiController.class)
+@WebMvcTest(controllers = DatasetApiController.class,
+        excludeAutoConfiguration = {
+                OAuth2ResourceServerAutoConfiguration.class
+        })
 @AutoConfigureMockMvc(addFilters = false)
 @ActiveProfiles("test")
 public class StudyTagApiControllerTest {
@@ -98,90 +105,99 @@ public class StudyTagApiControllerTest {
     @Autowired
     private MockMvc mvc;
 
-    @MockBean
+    @MockitoBean
     private DatasetService datasetServiceMock;
 
-    @MockBean
+    @MockitoBean
     private CreateStatisticsService createStatisticsService;
 
-    @MockBean
+    @MockitoBean
     private DatasetRepository datasetRepositoryMock;
 
-    @MockBean
+    @MockitoBean
     private StudyTagService studyTagServiceMock;
 
-    @MockBean
+    @MockitoBean
     private DatasetMapper datasetMapperMock;
 
-    @MockBean
+    @MockitoBean
     private StudyTagMapper studyTagMapperMock;
 
-    @MockBean
+    @MockitoBean
     private MrDatasetMapper mrDatasetMapperMock;
 
-    @MockBean
+    @MockitoBean
     private ExaminationService examinationService;
 
-    @MockBean
+    @MockitoBean
     private SubjectService subjectService;
 
-    @MockBean
+    @MockitoBean
     private StudyInstanceUIDAndSubjectNameHandler studyInstanceUIDAndSubjectNameHandler;
 
-    @MockBean
+    @MockitoBean
     private WADODownloaderService downloader;
 
-    @MockBean(name = "datasetSecurityService")
+    @MockitoBean(name = "datasetSecurityService")
     private DatasetSecurityService datasetSecurityService;
 
-    @MockBean(name = "controllerSecurityService")
+    @MockitoBean(name = "controllerSecurityService")
     private ControllerSecurityService controllerSecurityService;
 
     @TempDir
     private File tempDir;
 
-    @MockBean
+    @MockitoBean
     private EegDatasetMapper eegDatasetMapper;
 
-    @MockBean
+    @MockitoBean
     private BIDSServiceImpl bidsService;
 
-    @MockBean
+    @MockitoBean
     private SubjectRepository subjectRepository;
 
-    @MockBean
+    @MockitoBean
     private ShanoirEventService eventService;
 
-    @MockBean
+    @MockitoBean
     private StudyRepository studyRepo;
 
-    @MockBean
+    @MockitoBean
     private RabbitTemplate rabbitTemplate;
 
-    @MockBean
+    @MockitoBean
     private ProcessedDatasetImporterService processedDatasetImporterService;
 
-    @MockBean
+    @MockitoBean
     private DicomSEGAndSRImporterService dicomSEGAndSRImporterService;
 
-    @MockBean
+    @MockitoBean
     private DicomImporterService dicomImporterService;
 
-    @MockBean
+    @MockitoBean
     private ImporterService importerService;
 
-    @MockBean
+    @MockitoBean
     @Qualifier("datasetDownloaderServiceImpl")
     private DatasetDownloaderServiceImpl datasetDownloaderService;
 
-    @MockBean
+    @MockitoBean
     private SolrService solrService;
+
+    @MockitoBean
+    private StorageService storageService;
+
+    @MockitoBean
+    private DatasetAcquisitionService datasetAcquisitionService;
+
+    @MockitoBean
+    private ExaminationDatasetAcquisitionMapper examinationDatasetAcquisitionMapper;
 
     @Autowired
     private ObjectMapper mapper;
 
     private Subject subject = new Subject(3L, "name");
-    private Study study = new Study(1L, "studyName", false);
+    private Study study = ModelsUtil.createStudy(1L, "studyName");
 
     private DatasetAcquisition dsAcq = new MrDatasetAcquisition();
     private DatasetMetadata updatedMetadata = new DatasetMetadata();
@@ -194,7 +210,7 @@ public class StudyTagApiControllerTest {
         datasetToReturn.getDatasetAcquisition().setExamination(exam);
         datasetToReturn.getDatasetAcquisition().getExamination().setStudy(study);
 
-        given(datasetServiceMock.findById(1L)).willReturn(datasetToReturn);
+        given(datasetServiceMock.findByIdWithProcessingAncestorsAndExaminationAndMetadata(1L)).willReturn(datasetToReturn);
         doNothing().when(datasetServiceMock).deleteById(1L);
         given(datasetServiceMock.create(Mockito.mock(MrDataset.class))).willReturn(new MrDataset());
         given(studyRepo.findById(Mockito.anyLong())).willReturn(Optional.of(study));
@@ -283,7 +299,7 @@ public class StudyTagApiControllerTest {
         for (int i = 0; i < 501; i++) {
             hugeList.add(new MrDataset());
         }
-        Mockito.when(datasetServiceMock.findByStudyId(1L)).thenReturn(hugeList);
+        Mockito.when(datasetServiceMock.findByStudyIdWithDatasetFilesAndExaminationAndMetadata(1L)).thenReturn(hugeList);
 
         try {
         // WHEN we export all the datasets

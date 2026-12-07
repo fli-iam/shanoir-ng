@@ -17,14 +17,13 @@ package org.shanoir.ng.bids;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Paths;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 
 import org.shanoir.ng.bids.model.BidsElement;
 import org.shanoir.ng.bids.model.BidsFile;
 import org.shanoir.ng.bids.model.BidsFolder;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -36,9 +35,6 @@ import org.springframework.util.CollectionUtils;
  */
 @Component
 public class BidsDeserializer {
-
-    @Value("${bids-data-folder}")
-    private String bidsStorageDir;
 
     public BidsElement deserialize(File studyFile) throws IOException {
 
@@ -70,7 +66,7 @@ public class BidsDeserializer {
             } else {
                 fileElement = new BidsFile(file.getAbsolutePath());
                 if (fileElement.getPath().endsWith(".tsv") || fileElement.getPath().endsWith(".json") || fileElement.getPath().endsWith("README")) {
-                    String content = String.join("\n", Files.readAllLines(Paths.get(file.getAbsolutePath())));
+                    String content = String.join("\n", Files.readAllLines(Path.of(file.getAbsolutePath())));
                     ((BidsFile) fileElement).setContent(content);
                 }
             }

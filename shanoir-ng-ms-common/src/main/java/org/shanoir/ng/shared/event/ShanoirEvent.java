@@ -16,7 +16,6 @@ package org.shanoir.ng.shared.event;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Transient;
-
 import java.util.Map;
 import java.util.UUID;
 
@@ -26,35 +25,44 @@ public class ShanoirEvent {
     public static final int SUCCESS = 1;
     public static final int IN_PROGRESS = 2;
 
+    @JsonProperty
     private Long id;
 
+    @JsonProperty
     private String eventType;
 
+    @JsonProperty
     private String objectId;
 
+    @JsonProperty
     private Long userId;
 
+    @JsonProperty
     private String message;
 
+    @JsonProperty
     private String report;
 
+    @JsonProperty
     private int status;
 
+    @JsonProperty
     private Float progress;
 
+    @JsonProperty
     private Long studyId;
 
+    @JsonProperty
     private Long timestamp;
 
     @Transient
     @JsonProperty("eventProperties")
     private Map<String, String> eventProperties;
 
-
     public ShanoirEvent() {
     }
 
-    public ShanoirEvent(String eventType, String objectId, Long userId, String message,    int status) {
+    public ShanoirEvent(String eventType, String objectId, Long userId, String message, int status) {
         this.eventType = eventType;
         setObjectId(objectId);
         this.userId = userId;
@@ -64,7 +72,7 @@ public class ShanoirEvent {
         this.id = UUID.randomUUID().getMostSignificantBits() & Long.MAX_VALUE;
     }
 
-    public ShanoirEvent(String eventType, String objectId, Long userId, String message,    int status, Long studyId) {
+    public ShanoirEvent(String eventType, String objectId, Long userId, String message, int status, Long studyId) {
         this.eventType = eventType;
         setObjectId(objectId);
         this.userId = userId;
@@ -75,12 +83,12 @@ public class ShanoirEvent {
         this.id = UUID.randomUUID().getMostSignificantBits() & Long.MAX_VALUE;
     }
 
-    public ShanoirEvent(String eventType, String objectId, Long userId, String message,    int status, float progress) {
+    public ShanoirEvent(String eventType, String objectId, Long userId, String message, int status, float progress) {
         this(eventType, objectId, userId, message, status);
         this.progress = Float.valueOf(progress);
     }
 
-    public ShanoirEvent(String eventType, String objectId, Long userId, String message,    int status, float progress, Long studyId) {
+    public ShanoirEvent(String eventType, String objectId, Long userId, String message, int status, float progress, Long studyId) {
         this(eventType, objectId, userId, message, status, studyId);
         this.progress = Float.valueOf(progress);
     }
@@ -225,4 +233,5 @@ public class ShanoirEvent {
     public void setEventProperties(Map<String, String> eventProperties) {
         this.eventProperties = eventProperties;
     }
+
 }

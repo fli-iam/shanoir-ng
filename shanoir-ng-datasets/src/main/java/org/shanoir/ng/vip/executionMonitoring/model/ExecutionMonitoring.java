@@ -17,6 +17,9 @@ package org.shanoir.ng.vip.executionMonitoring.model;
 import jakarta.persistence.*;
 import org.shanoir.ng.processing.model.DatasetProcessing;
 
+import java.io.Serial;
+import java.util.LinkedHashMap;
+
 /**
  * extension of the DatasetProcessing for VIP execution context
  *
@@ -26,6 +29,7 @@ import org.shanoir.ng.processing.model.DatasetProcessing;
 @Entity
 public class ExecutionMonitoring extends DatasetProcessing {
 
+    @Serial
     private static final long serialVersionUID = -6123167560220373977L;
 
     private String identifier;
@@ -45,6 +49,9 @@ public class ExecutionMonitoring extends DatasetProcessing {
     private Long startDate;
 
     private Long endDate;
+
+    @Transient
+    private LinkedHashMap<String, LinkedHashMap<String, Object>> jobs;
 
     public String getIdentifier() {
         return identifier;
@@ -118,4 +125,11 @@ public class ExecutionMonitoring extends DatasetProcessing {
         this.outputProcessing = outputProcessing;
     }
 
+    public LinkedHashMap<String, LinkedHashMap<String, Object>> getJobs() {
+        return jobs;
+    }
+
+    public void setJobs(LinkedHashMap<String, LinkedHashMap<String, Object>> jobs) {
+        this.jobs = jobs;
+    }
 }

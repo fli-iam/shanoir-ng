@@ -12,17 +12,20 @@
  * along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
  */
 
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 
 import { BreadcrumbsService } from '../../breadcrumbs/breadcrumbs.service';
 import { Center } from '../../centers/shared/center.model';
 import { CenterService } from '../../centers/shared/center.service';
-import { slideDown } from '../../shared/animations/animations';
-import { Option } from '../../shared/select/select.component';
+import { Option, SelectBoxComponent } from '../../shared/select/select.component';
 import { Study } from '../../studies/shared/study.model';
 import { StudyService } from '../../studies/shared/study.service';
 import { ImportService } from '../shared/import.service';
+import { TooltipComponent } from '../../shared/components/tooltip/tooltip.component';
+import { UploaderComponent } from '../../shared/components/uploader/uploader.component';
+
 
 type Status = 'none' | 'uploading' | 'uploaded' | 'error';
 
@@ -30,8 +33,8 @@ type Status = 'none' | 'uploading' | 'uploaded' | 'error';
     selector: 'bids-upload',
     templateUrl: 'bids-upload.component.html',
     styleUrls: ['bids-upload.component.css'],
-    animations: [slideDown],
-    standalone: false
+    changeDetection: ChangeDetectionStrategy.Eager,
+    imports: [TooltipComponent, SelectBoxComponent, FormsModule, UploaderComponent]
 })
 export class BidsUploadComponent {
 
@@ -50,7 +53,7 @@ export class BidsUploadComponent {
             private breadcrumbsService: BreadcrumbsService,
             private studyService: StudyService) {
 
-    Promise.all([this.studyService.getAll(), this.centerService.getAll()])
+    Promise.all([this.studyService.findStudiesICanImport(), this.centerService.getAll()])
         .then(([allStudies, allCenters]) => {
             this.studyOptions = [];
             for (const study of allStudies) {
@@ -80,15 +83,16 @@ export class BidsUploadComponent {
     }
 
     public onSelectStudy() {
+        this.center = null;
         this.centerOptions = [];
         if (this.study && this.study.id && this.study.studyCenterList) {
             for (const studyCenter of this.study.studyCenterList) {
                 const centerOption = new Option<Center>(studyCenter.center, studyCenter.center.name);
                 this.centerOptions.push(centerOption);
             }
-        }
-        if (this.study.studyCenterList.length == 1) {
-            this.center = this.study.studyCenterList[0].center;
+            if (this.study.studyCenterList.length == 1) {
+                this.center = this.study.studyCenterList[0].center;
+            }
         }
     }
 

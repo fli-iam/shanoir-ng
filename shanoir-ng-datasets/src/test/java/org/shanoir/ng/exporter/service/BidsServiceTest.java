@@ -23,15 +23,15 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.Spy;
 import org.shanoir.ng.bids.service.BIDSServiceImpl;
+import org.shanoir.ng.bids.service.BidsTreeLockedException;
+import org.shanoir.ng.bids.service.BidsTreeSemaphore;
 import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.model.DatasetExpression;
@@ -40,19 +40,26 @@ import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.mr.MrDatasetAcquisition;
 import org.shanoir.ng.datasetfile.DatasetFile;
 import org.shanoir.ng.examination.model.Examination;
+import org.shanoir.ng.examination.repository.ExaminationRepository;
 import org.shanoir.ng.examination.service.ExaminationService;
+import org.shanoir.ng.shared.event.ShanoirEventService;
 import org.shanoir.ng.shared.model.Study;
 import org.shanoir.ng.shared.model.Subject;
+import org.shanoir.ng.shared.repository.StudyRepository;
 import org.shanoir.ng.shared.repository.SubjectRepository;
+import org.shanoir.ng.storage.StorageService;
+import org.shanoir.ng.study.rights.ampq.RabbitMqStudyUserService;
 import org.shanoir.ng.utils.ModelsUtil;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Test class for BIDS service class.
@@ -60,30 +67,45 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *
  */
 
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest
 @ActiveProfiles("test")
 public class BidsServiceTest {
 
-    @Mock
+    @MockitoBean
     private ExaminationService examService;
 
-    @Mock
+    @MockitoBean
     private SubjectRepository subjectRepository;
 
-    @Mock
+    @MockitoBean
     private DatasetSecurityService datasetSecurityService;
 
-    @InjectMocks
-    @Spy
+    @MockitoBean
+    private StudyRepository studyRepository;
+
+    @MockitoBean
+    private ExaminationRepository examinationRepository;
+
+    @Autowired
     private BIDSServiceImpl service = new BIDSServiceImpl();
 
-    @Mock
-    private ObjectMapper objectMapper;
+    @MockitoBean
+    private JsonMapper mapper;
 
-    @Mock
+    @MockitoBean
     private RabbitTemplate rabbitTemplate;
 
-    private String studyName = "STUDY";
+    @MockitoBean
+    private BidsTreeSemaphore bidsTreeSemaphore;
+
+    @MockitoBean
+    private ShanoirEventService eventService;
+
+    @MockitoBean
+    private ConnectionFactory connectionFactory;
+
+    @MockitoBean
+    private RabbitMqStudyUserService rabbitMqStudyUserService;
 
     private Examination exam = ModelsUtil.createExamination();
 
@@ -147,20 +169,40 @@ public class BidsServiceTest {
 
         // Mock on examination service to get the list of subject
         given(examService.findBySubjectId(subject.getId())).willReturn(Collections.singletonList(exam));
+        given(studyRepository.findById(exam.getStudyId())).willReturn(Optional.of(study));
 
         // WHEN we export the data
-        service.exportAsBids(exam.getStudyId(), studyName);
+        try {
+            service.exportAsBids(exam.getStudyId());
+        } catch (BidsTreeLockedException e) {
+            // Should not happen
+            throw new RuntimeException(e);
+        }
 
         // THEN the bids folder is generated with study - subject - exam - data
-        File studyFile = new File(tempFolderPath + "stud-" + exam.getStudyId() + "" + studyName);
+        File studyFile = new File(tempFolderPath + "study-" + exam.getStudyId());
         assertTrue(studyFile.exists());
 
-        File subjectFile = new File(studyFile.getAbsolutePath() + "/sub-1" + subject.getName());
+        File subjectFile = new File(studyFile.getAbsolutePath() + "/sub-123");
         assertTrue(subjectFile.exists());
 
         File examFile = new File(subjectFile.getAbsolutePath() + "/ses-" + exam.getId());
         // No exam files as there is only one datasetAcquisition
         assertFalse(examFile.exists());
+    }
+
+    @Test
+    public void testDeleteBidsForDeletedStudy() throws IOException {
+        // GIVEN the BIDS folder of a study that no longer exists in database (study deletion)
+        File bidsFolder = new File(tempFolderPath + StorageService.STUDY + "999999");
+        new File(bidsFolder, "participants.tsv").getParentFile().mkdirs();
+        new File(bidsFolder, "participants.tsv").createNewFile();
+
+        // WHEN the reload BIDS message is received
+        service.deleteBidsForStudy("999999");
+
+        // THEN the BIDS folder is deleted, without failing on the missing study
+        assertFalse(bidsFolder.exists());
     }
 
     @AfterEach
@@ -171,4 +213,5 @@ public class BidsServiceTest {
             FileUtils.deleteQuietly(tempFile);
         }
     }
+
 }

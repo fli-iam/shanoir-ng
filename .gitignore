@@ -61,3 +61,17 @@ shanoir-ng-tests/tests/pip-selfcheck.json
 # VIP Local
 /docker-compose/vip/
 /docker-compose/Dockerfile.vip
+docker-compose-vip.yml
+
+# Playwright
+node_modules/
+playwright/.env
+playwright/node_modules/
+test-results/
+playwright/test-results/
+playwright-report/
+playwright/playwright-report/
+playwright/blob-report/
+playwright/playwright/.cache/
+playwright/playwright/.auth/
+
