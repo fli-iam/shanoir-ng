@@ -17,6 +17,7 @@ package org.shanoir.ng.user.service;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.shanoir.ng.accessrequest.controller.AccessRequestService;
@@ -258,6 +259,23 @@ public class UserServiceImpl implements UserService {
         final LocalDate expirationDate = LocalDate.now();
         final LocalDate expirationDateLessOneWeek = expirationDate.minusWeeks(1);
         return userRepository.findByExpirationDateLessThanEqualAndExpirationDateGreaterThan(expirationDate, expirationDateLessOneWeek);
+    }
+
+    @Override
+    public List<User> getUsersWithPasswordExpiringOn(final LocalDate expirationDate) {
+        final List<User> users = new ArrayList<>();
+        try {
+            final Map<String, LocalDate> passwordExpirationDates = keycloakClient.getPasswordExpirationDates();
+            for (User user : userRepository.findAll()) {
+                if (user.getKeycloakId() != null
+                        && expirationDate.equals(passwordExpirationDates.get(user.getKeycloakId()))) {
+                    users.add(user);
+                }
+            }
+        } catch (SecurityException e) {
+            LOG.error("Could not read password expiration dates from Keycloak.", e);
+        }
+        return users;
     }
 
     @Override
