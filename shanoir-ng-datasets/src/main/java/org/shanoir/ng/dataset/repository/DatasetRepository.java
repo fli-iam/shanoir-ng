@@ -397,6 +397,19 @@ public interface DatasetRepository extends PagingAndSortingRepository<Dataset, L
     @Query(value = "SELECT d.id FROM Dataset d")
     List<Long> findAllIds(Sort sort);
 
+    @NativeQuery(value = "SELECT d.id from dataset d WHERE d.creation_date >= CURDATE() - INTERVAL 1 DAY "
+            + "AND d.creation_date <  CURDATE() "
+            + "AND d.is_consistent IS NULL")
+    List<Long> findNewIds();
+
+    @NativeQuery(value = "SELECT d.id from dataset d WHERE d.is_consistent is null")
+    List<Long> findNotCheckedIds();
+
+    @Modifying
+    @Transactional
+    @NativeQuery(value = "UPDATE dataset SET is_consistent = :consistent WHERE id IN (:ids)")
+    int updateConsistency(@Param("ids") List<Long> ids, @Param("consistent") boolean consistent);
+
     default Page<Dataset> findAllWithProcessingAncestorsAndExamination(Pageable pageable) {
         Page<Long> idPage = findAllIds(pageable);
         List<Dataset> datasetList = findByIdsWithProcessingAncestorsAndExamination(idPage.getContent());
@@ -459,6 +472,17 @@ public interface DatasetRepository extends PagingAndSortingRepository<Dataset, L
 
     @Transactional(readOnly = true)
     default List<Dataset> findByIdsWithDatasetFilesAndExaminationAndMetadata(List<Long> ids) {
+        List<Dataset> datasets = findByIdsWithDatasetExpression(ids);
+        datasets.forEach(d ->
+                d.getDatasetExpressions().forEach(de -> {
+                    Hibernate.initialize(de.getDatasetFiles());
+                })
+        );
+        return datasets;
+    }
+
+    @Transactional(readOnly = true)
+    default List<Dataset> findByIdsWithDatasetFiles(List<Long> ids) {
         List<Dataset> datasets = findByIdsWithDatasetExpression(ids);
         datasets.forEach(d ->
                 d.getDatasetExpressions().forEach(de -> {
