@@ -106,9 +106,8 @@ public class DatasetConsistencyChecker {
                 List<List<Long>> partitionList = ListUtils.partition(datasetIdList, PARTITION_SIZE);
 
                 for (List<Long> partition : partitionList) {
-                    List<Dataset> datasets = datasetRepository.findByIdsWithDatasetFiles(partition);
                     try {
-                        inconsistentCount = self.checkDatasetPartition(datasets);
+                        inconsistentCount = self.checkDatasetPartition(partition);
                     } catch (Exception e) {
                         LOG.error(e.getMessage(), e);
                     }
@@ -134,7 +133,8 @@ public class DatasetConsistencyChecker {
 
 
     @Transactional
-    protected Integer checkDatasetPartition(List<Dataset> partition) throws IOException {
+    protected Integer checkDatasetPartition(List<Long> idPartition) throws IOException {
+        List<Dataset> partition = datasetRepository.findByIdsWithDatasetFiles(idPartition);
         if (!partition.isEmpty()) {
             File datasetsLogFile = new File(loggingFileName);
             if (datasetsLogFile.exists()) {
