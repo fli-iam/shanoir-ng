@@ -77,20 +77,24 @@ ENTRYPOINT ["/usr/bin/entrypoint_cert_init"]
 
 ################ datasets ##################################################
 
-FROM alpine AS datasets-download
+FROM alpine:3.25 AS datasets-download
 
 # Installation of dcm4che into /opt/dcm4che to manage the store-scu into the
 # PACS dcm4che-arc light, use version 5.31.1 to comply with entire library usage
-# https://sourceforge.net/projects/dcm4che/files/dcm4che3/
-RUN wget -qO dcm4che-bin.zip \
-        https://downloads.sourceforge.net/project/dcm4che/dcm4che3/5.31.1/dcm4che-5.31.1-bin.zip \
+# Downloaded from the dcm4che Maven repository (much faster than SourceForge)
+# https://www.dcm4che.org/maven2/org/dcm4che/dcm4che-assembly/
+ARG DCM4CHE_VERSION=5.31.1
+ARG DCM4CHE_SHA1=76a3692c61e7a9f20942dc8722da3d0e60367bcc
+RUN wget -qO /dcm4che-bin.zip \
+        "https://www.dcm4che.org/maven2/org/dcm4che/dcm4che-assembly/${DCM4CHE_VERSION}/dcm4che-assembly-${DCM4CHE_VERSION}-bin.zip" \
+    && echo "${DCM4CHE_SHA1}  /dcm4che-bin.zip" | sha1sum -c - \
     && mkdir -p /target/opt && cd /target/opt \
     && unzip /dcm4che-bin.zip && mv dcm4che-* dcm4che \
     && rm    /dcm4che-bin.zip
 
 # Extract the zstd-jni native lib at build time: at runtime zstd-jni would
 # extract it into java.io.tmpdir, which fails when /tmp is mounted noexec
-FROM alpine AS datasets-zstd
+FROM alpine:3.25 AS datasets-zstd
 ARG TARGETARCH
 COPY datasets/shanoir-ng-datasets.jar /ms.jar
 RUN apk add --no-cache unzip \
@@ -124,8 +128,8 @@ COPY --link datasets/entrypoint /usr/bin/
 COPY --link datasets/shanoir-ng-datasets.jar shanoir-ng-datasets.jar
 
 # Use the below line for remote debugging
-#CMD ["-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=0.0.0.0:9914", "-jar", "/shanoir-ng-datasets.jar"]
-CMD ["-jar", "/shanoir-ng-datasets.jar"]
+#CMD ["-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=0.0.0.0:9914", "-Dspring.aot.enabled=false", "-jar", "/shanoir-ng-datasets.jar"]
+CMD ["-Dspring.aot.enabled=false", "-jar", "/shanoir-ng-datasets.jar"]
 
 
 
@@ -336,7 +340,7 @@ CMD []
 
 FROM ohif/app:v3.12.5 AS ohif-viewer
 
-FROM ghcr.io/videpe/videpe:0.20.0 AS videpe-viewer
+FROM ghcr.io/videpe/videpe:0.26.0 AS videpe-viewer
 
 FROM nginx AS nginx
 
@@ -376,11 +380,11 @@ CMD ["nginx", "-g", "daemon off;"]
 
 ################ front-dev #################################################
 
-FROM node:lts-alpine3.21 AS front-dev
+FROM node:26-alpine3.24 AS front-dev
 
 WORKDIR /app
 
-RUN npm install -g @angular/cli@21.2.8
+RUN npm install -g @angular/cli@22.1.8
 
 
 
@@ -452,7 +456,7 @@ RUN deno cache jsr:@bids/validator@${BIDS_VALIDATOR_VERSION} \
 
 
 # ---- stage: runtime
-FROM node:20-bullseye-slim AS bids-validator
+FROM node:26-trixie-slim AS bids-validator
 
 # Copy deno binary
 COPY --from=deno_cache /usr/bin/deno /usr/local/bin/deno

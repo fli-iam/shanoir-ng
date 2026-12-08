@@ -51,13 +51,13 @@ import org.shanoir.ng.shared.event.ShanoirEvent;
 import org.shanoir.ng.shared.event.ShanoirEventService;
 import org.shanoir.ng.shared.event.ShanoirEventType;
 import org.shanoir.ng.shared.exception.RestServiceException;
-import org.shanoir.ng.shared.model.Study;
 import org.shanoir.ng.utils.KeycloakUtil;
 import org.shanoir.ng.vip.processingResource.repository.ProcessingResourceRepository;
+import org.shanoir.ng.utils.ModelsUtil;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.http.HttpStatus;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Unit tests of the dataset deletion guards and of the dataset update.
@@ -195,7 +195,7 @@ class DatasetServiceImplTest {
     @Test
     void updateKeepsTheSubjectOfTheDatabase() throws Exception {
         Examination examination = new Examination();
-        examination.setStudy(new Study(1L, "study", false));
+        examination.setStudy(ModelsUtil.createStudy(1L, "study"));
         MrDatasetAcquisition acquisition = new MrDatasetAcquisition();
         acquisition.setExamination(examination);
         Dataset datasetDb = datasetWithoutCopies();
