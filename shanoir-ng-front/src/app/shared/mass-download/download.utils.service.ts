@@ -32,7 +32,6 @@ export class DownloadUtilsService {
         return firstValueFrom(this.http.get(
             url,
             {
-                reportDownloadProgress: true,
                 responseType: 'blob',
                 params: params
             }
