@@ -282,15 +282,6 @@ export class StudyService extends EntityService<Study> implements OnDestroy {
       return firstValueFrom(this.http.delete<void>(AppUtils.BACKEND_API_STUDY_DELETE_USER + "/" + studyId + "/" + userId));
     }
 
-    exportBIDSByStudyId(studyId: number) {
-        if (!studyId) throw Error('study id is required');
-        this.http.get(AppUtils.BACKEND_API_BIDS_EXPORT_URL + '/studyId/' + studyId, {
-            reportDownloadProgress: true,
-            observe: 'events',
-            responseType: 'blob'
-        });
-    }
-
     validateStudyForBIDS(studyId: number, path: string): Promise<any> {
         if (!studyId) throw Error('study id is required');
         const params = new HttpParams().set("filePath", path);
