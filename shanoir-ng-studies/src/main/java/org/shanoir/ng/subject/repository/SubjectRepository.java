@@ -49,7 +49,7 @@ public interface SubjectRepository extends JpaRepository<Subject, Long>, Subject
     @EntityGraph(attributePaths = {"study.studyUserList"})
     List<Subject> findAllById(Iterable<Long> ids);
 
-    @EntityGraph(attributePaths = {"tags"})
+    @EntityGraph(attributePaths = {"tags", "pseudonymusHashValues"})
     List<Subject> findWithTagsByIdIn(Iterable<Long> ids);
 
     List<Subject> findByName(String name);

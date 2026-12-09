@@ -16,6 +16,8 @@ package org.shanoir.ng.configuration;
 
 import org.shanoir.ng.shared.paging.PageSerializer;
 import org.shanoir.ng.solr.model.SolrPageSerializer;
+import org.shanoir.ng.study.rights.StudyUser;
+import org.shanoir.ng.study.rights.StudyUserInterface;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -34,6 +36,9 @@ public class JacksonConfiguration {
         SimpleModule pageModule = new SimpleModule();
         pageModule.addSerializer(new PageSerializer());
         pageModule.addSerializer(new SolrPageSerializer());
+        // study-user-exchange messages (StudyUserCommand) declare their studyUser as StudyUserInterface
+        SimpleModule studyUserModule = new SimpleModule();
+        studyUserModule.addAbstractTypeMapping(StudyUserInterface.class, StudyUser.class);
         var builder = JsonMapper.builder();
         builder.changeDefaultPropertyInclusion(include -> include.withValueInclusion(JsonInclude.Include.NON_NULL))
                 .disable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
@@ -42,6 +47,7 @@ public class JacksonConfiguration {
                 .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                 .enable(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
                 .addModule(pageModule)
+                .addModule(studyUserModule)
                 .findAndAddModules();
         return builder.build();
     }
