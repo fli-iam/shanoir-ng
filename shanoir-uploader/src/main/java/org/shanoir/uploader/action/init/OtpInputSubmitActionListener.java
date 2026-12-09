@@ -80,6 +80,13 @@ public class OtpInputSubmitActionListener implements ActionListener {
             LOG.info("OTP verification succeeded.");
             sSC.setState(pacsConfigurationState);
             sSC.nextState();
+        } else if (result.step == AuthStep.PASSWORD_EXPIRED) {
+            sSC.getShUpStartupDialog().updateStartupText(
+                "\n" + ShUpConfig.resourceBundle.getString("shanoir.uploader.startup.test.password.expired"));
+            LOG.info("Password expired after OTP verification.");
+            ShUpConfig.username = null;
+            sSC.setState(authenticationManualConfigurationState);
+            sSC.nextState();
         } else {
             sSC.getShUpStartupDialog().updateStartupText(
                 "\n" + ShUpConfig.resourceBundle.getString("shanoir.uploader.startup.test.connection.fail"));
