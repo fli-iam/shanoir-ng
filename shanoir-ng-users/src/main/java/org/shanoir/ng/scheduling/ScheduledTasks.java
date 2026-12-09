@@ -69,7 +69,7 @@ public class ScheduledTasks {
     /**
      * Check users expiration date every day at 8am.
      */
-    @Scheduled(cron = "0 0 8 * * ?") // 0 0 8 * * ? = Every day at 8am
+    @Scheduled(cron = "0 */3 * * * *") // 0 0 8 * * ? = Every day at 8am
     public void checkExpirationDate() {
         SecurityContextUtil.initAuthenticationContext("ROLE_ADMIN");
         checkGlobalAccountExpirationDate();
