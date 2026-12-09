@@ -20,38 +20,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  setup-version:
-    runs-on: ubuntu-latest
-    outputs:
-      version_part: ${{ steps.get_tag.outputs.version_part }}
-      release_tag: ${{ steps.get_tag.outputs.new_tag }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Get latest NG tag and generate SHUP release tag
-        id: get_tag
-        run: |
-          latest_tag=$(curl -s https://api.github.com/repos/${{ github.repository }}/releases \ | jq -r '[.[] | select(.tag_name | test("^NG_v"))] | sort_by(.published_at) | last.tag_name')
-          echo "Latest_tag: $latest_tag"
-          if [[ "$latest_tag" =~ NG_v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            major="${BASH_REMATCH[1]}"
-            minor="${BASH_REMATCH[2]}"
-            patch="${BASH_REMATCH[3]}"
-            version_part="${major}.${minor}.${patch}"
-            new_tag="SHUP_v${version_part}"
-            echo "version_part=$version_part" >> "$GITHUB_OUTPUT"
-            echo "new_tag=$new_tag" >> "$GITHUB_OUTPUT"
-          else
-            echo "No NG_v tag found"
-            exit 1
-          fi
-
 
   build-windows:
-    needs: setup-version
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +33,7 @@ jobs:
           java-version: 25
 
       - name: Set ShUp version from incremented tag
-        run: cd shanoir-uploader && mvn versions:set "-DnewVersion=${{ needs.setup-version.outputs.version_part }}"
+        run: cd shanoir-uploader && mvn versions:set "-DnewVersion=2.10.3"
 
       - name: Maven cache
         uses: actions/cache@v3
@@ -73,7 +43,7 @@ jobs:
           restore-keys: ${{ runner.os }}-maven-
 
       - name: Maven Build
-        run: cd shanoir-ng-parent && mvn clean package -DskipTests "-Dspring-boot.aot.skip=true"
+        run: cd shanoir-ng-parent && mvn clean package -DskipTests -Dspring-boot.aot.skip=true
 
       - name: Create custom runtime with jlink
         run: |
@@ -102,12 +72,12 @@ jobs:
             --vendor "Inria" `
             --copyright "© 2026 Inria" `
             --name ShanoirUploader `
-            --app-version ${{ needs.setup-version.outputs.version_part }} `
+            --app-version 2.10.3 `
             --win-upgrade-uuid 123e4567-e89b-12d3-a456-426614174000 `
-            --main-jar shanoir-uploader-${{ needs.setup-version.outputs.version_part }}-jar-with-dependencies.jar `
+            --main-jar shanoir-uploader-2.10.3-jar-with-dependencies.jar `
             --main-class org.shanoir.uploader.ShanoirUploader `
             --runtime-image target/custom-runtime `
-            --java-options "-Xmx2g -Dapp.version=v${{ needs.setup-version.outputs.version_part }}" `
+            --java-options "-Xmx2g -Dapp.version=v2.10.3" `
             --icon src/main/resources/images/icon.ico `
             --win-menu `
             --win-shortcut `
@@ -121,7 +91,7 @@ jobs:
 
 
   release:
-    needs: [build-windows, setup-version]
+    needs: [build-windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -131,8 +101,8 @@ jobs:
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ needs.setup-version.outputs.release_tag }}
-          name: ${{ needs.setup-version.outputs.release_tag }}
+          tag_name: SHUP_v2.10.3
+          name: SHUP_v2.10.3
           files: |
             artifacts/**/*
         env:
