@@ -43,7 +43,7 @@ jobs:
           restore-keys: ${{ runner.os }}-maven-
 
       - name: Maven Build
-        run: cd shanoir-ng-parent && mvn clean package -DskipTests -Dspring-boot.aot.skip=true
+        run: cd shanoir-ng-parent && mvn clean package -DskipTests "-Dspring-boot.aot.skip=true"
 
       - name: Create custom runtime with jlink
         run: |
