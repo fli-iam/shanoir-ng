@@ -14,6 +14,8 @@
 
 package org.shanoir.ng.vip.executionMonitoring.service;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.shanoir.ng.shared.configuration.RabbitMQConfiguration;
@@ -72,7 +74,8 @@ public class ExecutionMonitoringResumptionRunner implements ApplicationRunner {
     public void run(ApplicationArguments args) throws EntityNotFoundException, SecurityException {
         try { // Execution resumption
             SecurityContextUtil.initAuthenticationContext("ROLE_ADMIN");
-            List<ExecutionMonitoring> runningMonitorings = executionMonitoringRepository.findByStatus(ExecutionStatus.RUNNING);
+            List<ExecutionMonitoring> runningMonitorings = executionMonitoringRepository.findByStatusAndStartDateGreaterThanEqual(ExecutionStatus.RUNNING, Instant.now().minus(1, ChronoUnit.DAYS).toEpochMilli());
+            LOG.info("Found {} execution monitorings to resume", runningMonitorings.size());
             for (ExecutionMonitoring monitoring : runningMonitorings) {
                 if (monitoring.getIdentifier() == null) {
                     // No VIP identifier yet, so there is nothing to poll: skip it. This is NOT necessarily a dead

@@ -25,5 +25,5 @@ public interface ExecutionMonitoringRepository extends CrudRepository<ExecutionM
 
     Optional<ExecutionMonitoring> findByIdentifier(String identifier);
 
-    List<ExecutionMonitoring> findByStatus(ExecutionStatus status);
+    List<ExecutionMonitoring> findByStatusAndStartDateGreaterThanEqual(ExecutionStatus status, Long startDate);
 }
