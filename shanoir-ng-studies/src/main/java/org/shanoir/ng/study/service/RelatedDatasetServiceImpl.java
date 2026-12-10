@@ -51,11 +51,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Implementation of RelatedDataset service.
@@ -157,7 +157,7 @@ public class RelatedDatasetServiceImpl implements RelatedDatasetService {
                 newName = generateSubjectName(targetStudy, centerId, lastIdByNameBase);
                 generatedName = true;
             }
-            Subject targetSubject = generatedName ? null : existingByName.get(newName);
+            IdName targetSubject = generatedName ? null : existingByName.get(newName);
             if (targetSubject == null) {
                 Subject createdSubject = createNewSubjectInTargetStudy(targetStudy, sourceSubject, newName, targetTagsByName, false);
                 IdName createdIdName = new IdName(createdSubject.getId(), createdSubject.getName());
