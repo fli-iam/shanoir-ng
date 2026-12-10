@@ -14,7 +14,7 @@
 
 import { Injectable } from "@angular/core";
 import { HttpClient } from "@angular/common/http";
-import { Observable, firstValueFrom } from "rxjs";
+import { Observable } from "rxjs";
 
 import { EntityService } from "@app/shared/components/entity/entity.abstract.service";
 
@@ -39,11 +39,6 @@ export class ExecutionMonitoringService extends EntityService<ExecutionMonitorin
 
     public getExecutionMonitoring(id: number): Observable<ExecutionMonitoring>{
         return this.httpClient.get<ExecutionMonitoring>(`${this.API_URL}/${id}`)
-    }
-
-    public updateAndStart(monitoring: ExecutionMonitoring){
-        return firstValueFrom(this.http.put<any>(this.API_URL + '/' + monitoring.id + '?start=true', this.stringify(monitoring), {reportProgress: true,
-            observe: 'events'}));
     }
 
 }
