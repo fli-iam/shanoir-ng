@@ -87,12 +87,6 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
             <version>${spring.version}</version>
         </dependency>
 
-        <!-- Spring -->
-        <dependency>
-            <groupId>org.springframework.data</groupId>
-            <artifactId>spring-data-keyvalue</artifactId>
-            <version>${spring.version}</version>
-        </dependency>
         <!-- Testing -->
         <dependency>
             <groupId>org.springframework.security</groupId>

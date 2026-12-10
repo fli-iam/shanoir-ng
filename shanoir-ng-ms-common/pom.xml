@@ -78,11 +78,6 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 
         <!-- Spring -->
         <dependency>
-            <groupId>org.springframework.data</groupId>
-            <artifactId>spring-data-keyvalue</artifactId>
-            <version>${spring.version}</version>
-        </dependency>
-        <dependency>
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-joda</artifactId>
             <version>2.18.1</version>
