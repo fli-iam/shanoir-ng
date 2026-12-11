@@ -220,8 +220,11 @@ public class UserApiControllerTest {
             mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS)).andExpect(status().isForbidden());
             loginAs("ROLE_EXPERT");
             mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS)).andExpect(status().isForbidden());
+            Mockito.verify(createUserStatisticsService, Mockito.never()).downloadUserStatistics(Mockito.any());
+
             loginAs("ROLE_ADMIN");
             mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH_FOR_STATISTICS)).andExpect(status().isOk());
+            Mockito.verify(createUserStatisticsService, Mockito.times(1)).downloadUserStatistics(Mockito.any());
         } finally {
             SecurityContextHolder.clearContext();
         }
