@@ -189,6 +189,7 @@ public class UserApiController extends AbstractUserRequestApiController implemen
         }
     }
 
+    @Override
     public ResponseEntity<?> downloadUserStatistics(HttpServletResponse response) throws IOException {
         createUserStatisticsService.downloadUserStatistics(response);
         return new ResponseEntity<>(HttpStatus.OK);
