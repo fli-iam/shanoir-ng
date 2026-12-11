@@ -30,6 +30,7 @@ import { ConsoleService } from '../console/console.service';
 import { KeycloakService } from '../keycloak/keycloak.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ImagesUrlUtil } from '../utils/images-url.util';
+import { InstanceTagComponent } from '../components/instance-tag/instance-tag.component';
 
 
 @Component({
@@ -37,7 +38,7 @@ import { ImagesUrlUtil } from '../utils/images-url.util';
     templateUrl: 'side-menu.component.html',
     styleUrls: ['side-menu.component.css', environment.production ? 'prod.css' : 'dev.css'],
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [RouterLink, RouterLinkActive, LoadingBarComponent, DatePipe]
+    imports: [RouterLink, RouterLinkActive, LoadingBarComponent, DatePipe, InstanceTagComponent]
 })
 
 export class SideMenuComponent {
