@@ -17,15 +17,10 @@ package org.shanoir.ng.storage;
 import jakarta.annotation.PostConstruct;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.Arrays;
 import java.util.List;
-import java.util.MissingResourceException;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -33,7 +28,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -42,21 +36,7 @@ import io.awspring.cloud.s3.ObjectMetadata;
 import io.awspring.cloud.s3.S3Template;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
-import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
-import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
-import software.amazon.awssdk.services.s3.model.CreateMultipartUploadResponse;
-import software.amazon.awssdk.services.s3.model.CompletedPart;
-import software.amazon.awssdk.services.s3.model.Delete;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
-import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest;
-import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
-import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
-import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
-import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
-import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
-import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
-import software.amazon.awssdk.services.s3.model.UploadPartResponse;
+import software.amazon.awssdk.services.s3.model.*;
 
 @Service
 @ConditionalOnProperty(name = "storage.type", havingValue = "s3")
@@ -134,11 +114,28 @@ public class S3StorageService implements StorageService {
             LOG.info("Bucket '{}' is not configured (UNUSED), skipping creation.", label);
             return;
         }
+
+        try {
+            s3Client.headBucket(HeadBucketRequest.builder().bucket(bucketName).build());
+            LOG.info("Bucket '{}' ({}) already exists, skipping creation.", label, bucketName);
+            return;
+        } catch (S3Exception e) {
+            if (e.statusCode() != 404) {
+                if (e.statusCode() == 403) {
+                    LOG.error("Bucket '{}' ({}) exists but access is denied.", label, bucketName, e);
+                } else {
+                    LOG.error("Failed to check bucket '{}' ({}): HTTP {} - {}", label, bucketName, e.statusCode(), e.getMessage(), e);
+                }
+                return;
+            }
+        } catch (Exception e) {
+            LOG.error("Failed to check bucket '{}' ({}): {}", label, bucketName, e.getMessage(), e);
+            return;
+        }
+
         try {
             s3Client.createBucket(CreateBucketRequest.builder().bucket(bucketName).build());
             LOG.info("Bucket '{}' ({}) created successfully.", label, bucketName);
-        } catch (BucketAlreadyOwnedByYouException e) {
-            LOG.info("Bucket '{}' ({}) already exists, skipping.", label, bucketName);
         } catch (Exception e) {
             LOG.error("Failed to create bucket '{}' ({}): {}", label, bucketName, e.getMessage(), e);
         }
