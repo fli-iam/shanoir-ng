@@ -37,6 +37,7 @@ import org.shanoir.ng.shared.dicom.EquipmentDicom;
 import org.shanoir.ng.utils.IdentifierCalculator;
 import org.shanoir.ng.utils.Utils;
 import org.shanoir.uploader.ShUpConfig;
+import org.shanoir.uploader.ShUpOnloadConfig;
 import org.shanoir.uploader.dicom.IDicomServerClient;
 import org.shanoir.uploader.dicom.anonymize.Pseudonymizer;
 import org.shanoir.uploader.exception.PseudonymusException;
@@ -356,10 +357,13 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
             HemisphericDominance.Left.toString(), HemisphericDominance.Left.toString(),
             SubjectType.PATIENT, false, false, subjectStudyIdentifier, studyREST, equipment);
         if (subjectREST == null) {
-                line[6] = "Error with subject";
+                // e.g. the subject name of the table refused by the server: report its message
+                String serverMessage = ShUpOnloadConfig.getShanoirUploaderServiceClient().getSubjectCreationError();
+                line[6] = serverMessage != null ? "Error with subject: " + serverMessage : "Error with subject";
                 csvWriter.addExaminationLine(false, line);
                 importJob.setUploadState(UploadState.ERROR);
-                importJob.setErrorMessage(resourceBundle.getString("shanoir.uploader.import.table.error.subject"));
+                importJob.setErrorMessage(resourceBundle.getString("shanoir.uploader.import.table.error.subject")
+                        + (serverMessage != null ? " " + serverMessage : ""));
                 logger.error(importJob.getErrorMessage());
                 return false;
         }
