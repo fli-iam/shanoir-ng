@@ -23,12 +23,14 @@ import { VERSION } from '../../../environments/version';
 import { DatasetAcquisitionService } from '../../dataset-acquisitions/shared/dataset-acquisition.service';
 import { SolrService } from '../../solr/solr.service';
 import { StudyService } from '../../studies/shared/study.service';
+import { UserService } from '../../users/shared/user.service';
 import { ConfirmDialogService } from "../components/confirm-dialog/confirm-dialog.service";
 import { LoadingBarComponent } from '../components/loading-bar/loading-bar.component';
 import { ConsoleService } from '../console/console.service';
 import { KeycloakService } from '../keycloak/keycloak.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ImagesUrlUtil } from '../utils/images-url.util';
+import { InstanceTagComponent } from '../components/instance-tag/instance-tag.component';
 
 
 @Component({
@@ -36,7 +38,7 @@ import { ImagesUrlUtil } from '../utils/images-url.util';
     templateUrl: 'side-menu.component.html',
     styleUrls: ['side-menu.component.css', environment.production ? 'prod.css' : 'dev.css'],
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [RouterLink, RouterLinkActive, LoadingBarComponent, DatePipe]
+    imports: [RouterLink, RouterLinkActive, LoadingBarComponent, DatePipe, InstanceTagComponent]
 })
 
 export class SideMenuComponent {
@@ -60,6 +62,7 @@ export class SideMenuComponent {
             private studyService: StudyService,
             private accessRequestService: AccessRequestService,
             private confirmDialogService: ConfirmDialogService,
+            private userService: UserService,
             private destroyRef: DestroyRef) {
 
         if (KeycloakService.auth.authz && KeycloakService.auth.authz.tokenParsed) {
@@ -134,6 +137,10 @@ export class SideMenuComponent {
                     }
                 });
         });
+    }
+
+    downloadUserStatistics() {
+        this.userService.downloadUserStatistics();
     }
 
     duasToSign(): number {
