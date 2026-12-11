@@ -256,7 +256,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 		</dependency>
 		<!-- Jackson 3: required at runtime by shanoir-ng-datasets >= 4.0 classes used by ShUp
 			(e.g. QualityCardResult in QualityUtils), whose transitive dependencies are excluded above.
-			Version to align with the Spring Boot version of shanoir-ng-datasets (jackson-bom.version). -->
+			Same version as jackson-bom.version in the microservices. -->
 		<dependency>
 			<groupId>tools.jackson.core</groupId>
 			<artifactId>jackson-databind</artifactId>
