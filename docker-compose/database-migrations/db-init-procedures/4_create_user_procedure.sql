@@ -37,11 +37,7 @@ SELECT u.id AS user_id,
        u.creation_date AS creation_date,
        u.expiration_date AS expiration_date,
        u.last_login AS last_login,
-       (CASE u.role_id
-            WHEN 1 then 'Administrator'
-            WHEN 2 then 'Expert'
-            WHEN 3 then 'User'
-        END) AS role,
+       r.display_name AS role,
        s.name AS study_name,
        (CASE sur.study_user_rights
             WHEN 1 then 'CAN_ADMINISTRATE'
