@@ -49,7 +49,7 @@ FROM base-debian-with-adoptium AS jdk
 RUN mkdir -pv /var/log/shanoir-ng-logs
 RUN chmod 777 /var/log/shanoir-ng-logs
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    apt-get update -qq && apt-get install -qqy temurin-25-jdk maven bzip2 git
+    apt-get update -qq && apt-get install -qqy temurin-25-jdk maven bzip2 git libatomic1
 
 FROM base-debian-with-adoptium AS base-microservice
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
