@@ -14,8 +14,10 @@
 
 package org.shanoir.ng.user.controller;
 
+import java.io.IOException;
 import java.util.List;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.shanoir.ng.shared.core.model.IdList;
 import org.shanoir.ng.shared.core.model.IdName;
 import org.shanoir.ng.shared.exception.ForbiddenException;
@@ -25,6 +27,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -157,4 +160,13 @@ public interface UserApi {
             BindingResult result)
             throws RestServiceException;
 
+    @Operation(summary = "downloadUserStatistics", description = "Download user statistics.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "zip archive containing the user statistics .csv file"),
+            @ApiResponse(responseCode = "401", description = "unauthorized"),
+            @ApiResponse(responseCode = "403", description = "forbidden"),
+            @ApiResponse(responseCode = "500", description = "unexpected error")})
+    @GetMapping(value = "/downloadUserStatistics", produces = { "application/zip" })
+    @PreAuthorize("hasRole('ADMIN')")
+    ResponseEntity<?> downloadUserStatistics(HttpServletResponse response) throws IOException;
 }
