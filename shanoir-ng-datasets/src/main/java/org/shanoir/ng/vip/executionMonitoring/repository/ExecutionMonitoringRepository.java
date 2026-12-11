@@ -19,11 +19,16 @@ import java.util.Optional;
 
 import org.shanoir.ng.vip.executionMonitoring.model.ExecutionMonitoring;
 import org.shanoir.ng.vip.executionMonitoring.model.ExecutionStatus;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
+import org.springframework.data.repository.query.Param;
 
 public interface ExecutionMonitoringRepository extends CrudRepository<ExecutionMonitoring, Long> {
 
-    Optional<ExecutionMonitoring> findByIdentifier(String identifier);
+    Optional<ExecutionMonitoring> findByIdentifier(@Param("identifier") String identifier);
 
-    List<ExecutionMonitoring> findByStatusAndStartDateGreaterThanEqual(ExecutionStatus status, Long startDate);
+    List<ExecutionMonitoring> findByStatusAndStartDateGreaterThanEqual(@Param("status") ExecutionStatus status, @Param("startDate") Long startDate);
+
+    @Query("SELECT e FROM ExecutionMonitoring e WHERE e.status = :status")
+    List<ExecutionMonitoring> findAllByStatus(@Param("status") ExecutionStatus status);
 }

@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import org.shanoir.ng.processing.service.DatasetProcessingService;
 import org.shanoir.ng.shared.configuration.RabbitMQConfiguration;
 import org.shanoir.ng.shared.event.ShanoirEvent;
 import org.shanoir.ng.shared.event.ShanoirEventType;
@@ -48,6 +49,9 @@ public class ExecutionMonitoringResumptionRunner implements ApplicationRunner {
 
     @Autowired
     private ExecutionMonitoringService executionMonitoringService;
+
+    @Autowired
+    private DatasetProcessingService processingService;
 
     @Autowired
     private ExecutionService executionService;
@@ -103,6 +107,9 @@ public class ExecutionMonitoringResumptionRunner implements ApplicationRunner {
                     }
                 }
             }
+
+            executionService.setRunningMonitoringInFailure();
+            processingService.setRunningProcessingInFailure();
         } catch (Exception ignored) {
              //Try-catch is only for dodging container shutdown if exception is raised (due to @Component state)
         }
