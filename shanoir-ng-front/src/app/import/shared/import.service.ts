@@ -30,7 +30,7 @@ export class ImportService {
 
     uploadFile(formData: FormData): Observable<HttpEvent<ImportJob>> {
            return  this.http.post<ImportJob>(AppUtils.BACKEND_API_UPLOAD_DICOM_URL, formData,
-                {reportProgress: true,
+                {reportUploadProgress: true,
                 observe: 'events'});
     }
 
@@ -40,14 +40,14 @@ export class ImportService {
                                                                                            + "/studyCard/" + job.studyCardId
                                                                                            + "/center/" + job.centerId
                                                                                            + "/equipment/" + job.acquisitionEquipmentId + "/", formData,
-                {reportProgress: true,
+                {reportUploadProgress: true,
                 observe: 'events'});
     }
 
 
     uploadEegFile(formData: FormData): Observable<HttpEvent<EegImportJob>> {
         return this.http.post<EegImportJob>(AppUtils.BACKEND_API_UPLOAD_EEG_URL, formData,
-        {reportProgress: true,
+        {reportUploadProgress: true,
                 observe: 'events'});
     }
 

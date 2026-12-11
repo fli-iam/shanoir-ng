@@ -36,11 +36,13 @@ import org.shanoir.ng.shared.exception.ShanoirException;
 import org.shanoir.ng.solr.service.SolrService;
 import org.shanoir.ng.utils.KeycloakUtil;
 import org.shanoir.ng.vip.executionMonitoring.model.ExecutionMonitoring;
+import org.shanoir.ng.vip.executionMonitoring.model.ExecutionStatus;
 import org.shanoir.ng.vip.processingResource.repository.ProcessingResourceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 
 /**
  * center service implementation.
@@ -211,5 +213,14 @@ public class DatasetProcessingServiceImpl implements DatasetProcessingService {
                 }
             }
         }
+    }
+
+    @Transactional
+    public void setRunningProcessingInFailure() {
+        List<DatasetProcessing> processingList = repository.findAllByStatus(ExecutionStatus.RUNNING);
+        for (DatasetProcessing processing : processingList) {
+            processing.setProcessingStatus(ExecutionStatus.EXECUTION_FAILED);
+        }
+        repository.saveAll(processingList);
     }
 }
