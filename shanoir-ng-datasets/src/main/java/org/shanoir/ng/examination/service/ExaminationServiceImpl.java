@@ -188,11 +188,25 @@ public class ExaminationServiceImpl implements ExaminationService {
         } catch (Exception e) {
             event.setStatus(ShanoirEvent.ERROR);
             event.setMessage("Error during deletion of examination with id : " + examinationId);
+            event.setReport(describeFailure(e));
             event.setProgress(-1f);
             eventService.publishEvent(event);
             LOG.error("Error during deletion of examination with id : " + examinationId);
             LOG.error("Exception e : ", e);
         }
+    }
+
+    /**
+     * Why a deletion failed, for the report of its job: the message of the exception, then its cause
+     * if there is one. The job only said that the deletion had failed, the reason was in the log.
+     */
+    private static String describeFailure(Exception e) {
+        String report = e.getMessage() != null ? e.getMessage() : e.getClass().getName();
+        Throwable cause = e.getCause();
+        if (cause != null && cause != e) {
+            report += " (caused by " + cause.getClass().getName() + ": " + cause.getMessage() + ")";
+        }
+        return report;
     }
 
     @Async
