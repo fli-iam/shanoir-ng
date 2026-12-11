@@ -11,6 +11,49 @@
 -- along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 USE datasets;
 
+DROP PROCEDURE IF EXISTS getStatisticsSize;
+
+DELIMITER //
+CREATE PROCEDURE getStatisticsSize(IN studyNameInRegExp VARCHAR(255), IN studyNameOutRegExp VARCHAR(255), IN subjectNameInRegExp VARCHAR(255), IN subjectNameOutRegExp VARCHAR(255)) BEGIN
+SELECT COUNT(1) AS total_count
+FROM
+    (SELECT 'patient_id',
+            'shanoir_name',
+            'double_hash',
+            'study_id',
+            'study_name',
+            'sequence_id',
+            'norm_sequence_name',
+            'sequence_name',
+            'examination_id',
+            'series_number'
+     UNION ALL SELECT subject.id AS patient_id,
+                      subject.name AS shanoir_name,
+                      subject.identifier AS double_hash,
+                      study.id AS study_id,
+                      study.name AS study_name,
+                      dataset.id AS sequence_id,
+                      dataset_metadata.name AS norm_sequence_name,
+                      dataset_metadata.comment AS sequence_name,
+                      examination.id AS examination_id,
+                      dataset_acquisition.sorting_index AS series_number
+     FROM dataset
+              LEFT JOIN dataset_acquisition ON (dataset_acquisition.id = dataset.dataset_acquisition_id)
+              LEFT JOIN dataset_metadata ON (dataset_metadata.id = dataset.updated_metadata_id)
+              LEFT JOIN mr_dataset_acquisition ON (mr_dataset_acquisition.id = dataset_acquisition.id)
+              LEFT JOIN examination ON (examination.id = dataset_acquisition.examination_id)
+              LEFT JOIN studies.subject AS subject ON (subject.id = examination.subject_id)
+              LEFT JOIN studies.study AS study ON (study.id = examination.study_id)
+     WHERE subject.name rlike if(subjectNameInRegExp IS NULL
+                               OR subjectNameInRegExp = '', '.*', subjectNameInRegExp)
+     AND subject.name NOT rlike if(subjectNameOutRegExp IS NULL
+                                   OR subjectNameOutRegExp = '', '^\b\B$', subjectNameOutRegExp)
+     AND study.name rlike if(studyNameInRegExp IS NULL
+                             OR studyNameInRegExp = '', '.*', studyNameInRegExp)
+     AND study.name NOT rlike if(studyNameOutRegExp IS NULL
+                                 OR studyNameOutRegExp = '', '^\b\B$', studyNameOutRegExp)) AS full_query; END //
+DELIMITER ;
+
 DROP PROCEDURE IF EXISTS getStatistics;
 
 -- Full version (all columns).
