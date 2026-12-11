@@ -161,17 +161,17 @@ export class DatasetService extends EntityService<Dataset> {
         return this.downloadUtilsService.downloadWithStatusPOST(url, formData, state);
     }
 
-    downloadStatistics(studyNameInRegExp: string, studyNameOutRegExp: string, subjectNameInRegExp: string, subjectNameOutRegExp: string) {
+    downloadDatasetStatistics(studyNameInRegExp: string, studyNameOutRegExp: string, subjectNameInRegExp: string, subjectNameOutRegExp: string) {
         const params = new HttpParams()
             .set("studyNameInRegExp", studyNameInRegExp)
             .set("studyNameOutRegExp", studyNameOutRegExp)
             .set("subjectNameInRegExp", subjectNameInRegExp)
             .set("subjectNameOutRegExp", subjectNameOutRegExp);
         return firstValueFrom(this.http.get(
-            AppUtils.BACKEND_API_DATASET_URL + '/downloadStatistics', { observe: 'response', responseType: 'blob', params: params})).then(
+            AppUtils.BACKEND_API_DATASET_URL + '/downloadDatasetStatistics', { observe: 'response', responseType: 'blob', params: params})).then(
             response => {
                 if (response.status != 204) {
-                    this.consoleService.log('error', 'Error during creation of statistics.');
+                    this.consoleService.log('error', 'Error during creation of dataset statistics.');
                 } else {
                     this.consoleService.log('info', 'Statistics are being prepared, check the Jobs page to see its progress.');
                 }
