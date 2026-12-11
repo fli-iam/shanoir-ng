@@ -94,4 +94,9 @@ public interface DatasetProcessingService {
     void deleteByParentId(Long id, ShanoirEvent parentEvent) throws RestServiceException, ShanoirException, SolrServerException, IOException;
 
     void validateDatasetProcessing(DatasetProcessing processing) throws RestServiceException, EntityNotFoundException;
+
+    /**
+     * Set Running processings to status FAILURE
+     */
+    void setRunningProcessingInFailure();
 }
