@@ -34,7 +34,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 		<lombok.version>1.18.26</lombok.version>
 		<dcm4che.version>5.31.1</dcm4che.version>
 		<keycloak.version>26.8.0</keycloak.version>
-		<jackson.version>2.18.11</jackson.version>
+		<jackson.version>2.21.7</jackson.version>
 		<jackson3.version>3.1.7</jackson3.version>
 		<jackson.annotations.version>2.21</jackson.annotations.version>
 		<json.version>20260719</json.version>
