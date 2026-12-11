@@ -87,6 +87,8 @@ public class EmailServiceImpl implements EmailService {
 
     private static final String SERVER_ADDRESS_PUBLIC = "serverAddressPublic";
 
+    private static final String SERVER_HOME_PAGE_ADDRESS = "serverHomePageAddress";
+
     private static final String STUDY_NAME = "studyName";
 
     private static final String STUDY_ADDRESS = "studyAddress";
@@ -986,6 +988,24 @@ public class EmailServiceImpl implements EmailService {
             LOG.info("Sending notifyStudyAdminDuaDraftCreation mail to {} for study {}", user.get().getId(), mail.getStudyName());
             mailSender.send(messagePreparator);
         }
+    }
+
+    public void notifyUserPasswordRequiresUpdate(final User user, LocalDate expirationDate) {
+        MimeMessagePreparator messagePreparator = mimeMessage -> {
+            final MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage);
+            this.setFromAdministrator(messageHelper);
+            messageHelper.setTo(user.getEmail());
+            messageHelper.setSubject("Shanoir password expiration");
+            final Map<String, Object> variables = new HashMap<>();
+            variables.put(FIRSTNAME, user.getFirstName());
+            variables.put(LASTNAME, user.getLastName());
+            variables.put(SERVER_ADDRESS, shanoirServerAddress);
+            variables.put(EXPIRATION_DATE, FORMATTER.format(expirationDate));
+            variables.put(SERVER_HOME_PAGE_ADDRESS, shanoirServerAddress + "/welcome");
+            final String content = build("notifyUserPasswordRequiresUpdate", variables);
+            messageHelper.setText(content, true);
+        };
+        mailSender.send(messagePreparator);
     }
 
     private Map<String, Object> buildStudyEmailVariables(User user, EmailStudy email, String shanoirServerAddress) {

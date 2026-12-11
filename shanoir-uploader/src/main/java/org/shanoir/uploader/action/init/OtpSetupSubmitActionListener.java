@@ -89,6 +89,13 @@ public class OtpSetupSubmitActionListener implements ActionListener {
             // Keycloak confirmed enrollment and now asks for a fresh OTP code
             sSC.setState(otpInputState);
             sSC.nextState();
+        } else if (result.step == AuthStep.PASSWORD_EXPIRED) {
+            sSC.getShUpStartupDialog().updateStartupText(
+                "\n" + ShUpConfig.resourceBundle.getString("shanoir.uploader.startup.test.password.expired"));
+            LOG.info("Password expired after OTP setup.");
+            ShUpConfig.username = null;
+            sSC.setState(authenticationManualConfigurationState);
+            sSC.nextState();
         } else {
             sSC.getShUpStartupDialog().updateStartupText(
                 "\n" + ShUpConfig.resourceBundle.getString("shanoir.uploader.startup.test.connection.fail"));

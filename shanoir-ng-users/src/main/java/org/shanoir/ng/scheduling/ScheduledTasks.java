@@ -69,11 +69,12 @@ public class ScheduledTasks {
     /**
      * Check users expiration date every day at 8am.
      */
-    @Scheduled(cron = "0 0 8 * * ?") // 0 0 8 * * ? = Every day at 8am
+    @Scheduled(cron = "0 */3 * * * *") // 0 0 8 * * ? = Every day at 8am
     public void checkExpirationDate() {
         SecurityContextUtil.initAuthenticationContext("ROLE_ADMIN");
         checkGlobalAccountExpirationDate();
         checkStudyUserExpirationDate();
+        checkUserPasswordExpirationDate();
         SecurityContextUtil.clearAuthentication();
     }
 
@@ -136,7 +137,19 @@ public class ScheduledTasks {
                 LOG.error("Error to send study-user with id {} expiration notification. Will try again tomorrow.", studyUser.getId(), e);
             }
         }
-
     }
 
+    private void checkUserPasswordExpirationDate() {
+        LocalDate today = LocalDate.now();
+        LocalDate limit = today.plusMonths(1);
+
+        List<User> usersToNotify = userService.getUsersWithPasswordExpiringOn(limit);
+        for (User user : usersToNotify) {
+            try {
+                emailService.notifyUserPasswordRequiresUpdate(user, limit);
+            } catch (MailException e) {
+                LOG.error("Error to send user with id {} password expiration notification.", user.getId(), e);
+            }
+        }
+    }
 }
