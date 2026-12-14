@@ -502,8 +502,8 @@ services:
       - "127.0.0.1:8081:8081"
       - "127.0.0.1:8443:8443"
       - "127.0.0.1:9990:9990"
-      - "11112:11112"
-      - "2575:2575"
+      - "127.0.0.1:11112:11112"
+      - "127.0.0.1:2575:2575"
     environment:
       # fixed: datasets (dcm4chee-arc.port.web) and the WADO URLs stored in the database use 8081
       HTTP_PORT: 8081
