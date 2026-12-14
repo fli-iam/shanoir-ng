@@ -352,8 +352,8 @@ you have to add "-f docker-compose-dev.yml" argument to the "docker compose up" 
 
 ## CHANGE THE PASSWORDS OF AN EXISTING INSTALL
 
-The databases and the PACS LDAP server only read their passwords from `.env`
-when their volume is created. On an existing install, changing a password in
+The databases, RabbitMQ and the PACS LDAP server only read their passwords from
+`.env` when their volume is created. On an existing install, changing a password in
 `.env` is not enough: the account keeps its old password and the services,
 which use the new one, are refused (`Access denied`).
 
@@ -369,6 +369,7 @@ Service             | Accounts                                              | Ri
 ------------------- | ----------------------------------------------------- | -------------------------
 `database`          | `root`, the account of each microservice and of the migrations | each microservice: its own schema only; migrations: the six Shanoir schemas; no global privilege
 `keycloak-database` | `root`, `SHANOIR_KEYCLOAK_DB_USER`                    | Keycloak: the `keycloak` schema only
+`rabbitmq`          | `SHANOIR_RABBITMQ_USER`                               | unchanged
 `dcm4chee-database` | `SHANOIR_PACS_DATABASE_USER`                          | unchanged
 `ldap`              | `cn=admin,dc=dcm4che,dc=org`, `cn=admin,cn=config`    | unchanged
 
@@ -385,7 +386,8 @@ PACS.
 2. update the configuration: `git pull` and set the new passwords in `.env`
    (`./check-env.sh` lists the missing variables). Keep from the existing
    install:
-   * the account names (`SHANOIR_*_DB_USER`, `SHANOIR_PACS_DATABASE_USER`):
+   * the account names (`SHANOIR_*_DB_USER`, `SHANOIR_RABBITMQ_USER`,
+     `SHANOIR_PACS_DATABASE_USER`):
      accounts cannot be renamed, and the script stops if an account does not
      exist;
    * `SHANOIR_KEYCLOAK_PASSWORD`, `VIP_CLIENT_SECRET` and
@@ -406,9 +408,6 @@ PACS.
 **Notes**
 * The same procedure changes the passwords later, e.g. after a leak.
 * Not handled by the script:
-  * RabbitMQ: on installs created before its volume was fixed, the account is
-    created from `.env` at the next start. To change its password later, see
-    `SHANOIR_RABBITMQ_PASSWORD` in `.env.example` (`rabbitmqctl change_password`).
   * the Keycloak admin account (`SHANOIR_KEYCLOAK_PASSWORD`): change it in the
     Keycloak admin console, then in `.env`.
 

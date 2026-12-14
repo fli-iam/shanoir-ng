@@ -12,12 +12,13 @@
 # along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 
 # Applies the passwords of .env to the accounts of an existing install, and limits the rights of
-# the database accounts to their own schema, as a new install has them. The databases and LDAP
-# only read these passwords when their volume is created: without this, an existing install keeps
-# its old passwords (and its accounts with ALL ON *.*), and refuses the new ones.
+# the database accounts to their own schema, as a new install has them. The databases, RabbitMQ
+# and LDAP only read these passwords when their volume is created: without this, an existing
+# install keeps its old passwords (and its accounts with ALL ON *.*), and refuses the new ones.
 #
 #  - database           root, and the account of each microservice (own schema only)
 #  - keycloak-database  root, and the account of Keycloak (keycloak schema only)
+#  - rabbitmq           the account of the microservices
 #  - dcm4chee-database  the PACS account                     } only when the configuration
 #  - ldap               the LDAP root and config accounts    } has the PACS
 #
@@ -29,8 +30,8 @@
 #
 # The current passwords are not needed: the MariaDB databases are changed in a one-off container
 # that skips the password checks and accepts no network connection, LDAP while slapd is stopped,
-# and the PACS database through its local connections, which are trusted. Running it again is
-# harmless. The account names must not change.
+# RabbitMQ with rabbitmqctl (Erlang cookie), and the PACS database through its local connections,
+# which are trusted. Running it again is harmless. The account names must not change.
 
 set -e
 
@@ -140,6 +141,19 @@ rotate_ldap()
 	script ldap sh ldap.sh check
 }
 
+rotate_rabbitmq()
+{
+	echo "rabbitmq:"
+	if ! volume_exists rabbitmq-data ; then
+		echo "    no volume: nothing to change (it is created with the password of .env)"
+		return
+	fi
+	start rabbitmq
+	# as the rabbitmq user, see rabbitmq.sh
+	docker compose exec -T -u rabbitmq rabbitmq sh -c \
+		"$(cat docker-compose/rotate-passwords/rabbitmq.sh)" rabbitmq.sh
+}
+
 rotate_postgres()
 {
 	echo "dcm4chee-database:"
@@ -153,6 +167,7 @@ rotate_postgres()
 
 rotate_mariadb database database-data
 rotate_mariadb keycloak-database keycloak-database-data
+rotate_rabbitmq
 if enabled ldap ; then
 	rotate_postgres
 	rotate_ldap
