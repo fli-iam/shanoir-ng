@@ -82,7 +82,7 @@ public interface StudyApi {
     @GetMapping(value = "", produces = { "application/json" })
     @PreAuthorize("hasAnyRole('ADMIN', 'EXPERT', 'USER')")
     ResponseEntity<List<StudyDTO>> findStudies(
-            @Parameter(description = "with list of centers related to that study") @RequestParam(name = "withCenterList", defaultValue = "false") Boolean withCenterList,
+            @Parameter(description = "with list of centers related to that study") @RequestParam(name = "withCenterList", defaultValue = "true") Boolean withCenterList,
             @Parameter(description = "with exam and subject counts") @RequestParam(name = "withCounts", defaultValue = "false") Boolean withCounts
     );
 
