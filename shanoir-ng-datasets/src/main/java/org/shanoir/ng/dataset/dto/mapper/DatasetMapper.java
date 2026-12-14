@@ -160,14 +160,14 @@ public interface DatasetMapper {
     PageImpl<DatasetDTO> datasetPageToDatasetIdRelationsDTOPage(Page<Dataset> page);
 
     /**
-     * BIDS fields only exist on BidsDataset (fileNames only when populated), so they are copied after the
+     * BIDS fields only exist on BidsDataset (fileName only when populated), so they are copied after the
      * generic Dataset -> DatasetDTO mapping.
      */
     @AfterMapping
     default void mapBidsFields(Dataset dataset, @MappingTarget DatasetDTO dto) {
         if (dataset instanceof BidsDataset bidsDataset) {
             dto.setBidsDataType(bidsDataset.getBidsDataType());
-            dto.setFileNames(bidsDataset.getFileNames());
+            dto.setFileName(bidsDataset.getFileName());
         }
     }
 }

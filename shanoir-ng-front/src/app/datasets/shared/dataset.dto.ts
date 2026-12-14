@@ -109,7 +109,7 @@ export class DatasetDTOService {
         entity.updatedMetadata = dto.updatedMetadata;
         entity.inPacs = dto.inPacs;
         entity.bidsDataType = dto.bidsDataType;
-        entity.fileNames = dto.fileNames;
+        entity.fileName = dto.fileName;
         if (dto.studyId) {
             entity.study = new Study();
             entity.study.id = dto.studyId;
@@ -201,7 +201,7 @@ export class DatasetDTO {
     datasetAcquisition: DatasetAcquisitionDTO;
     inPacs: boolean;
     bidsDataType: string;
-    fileNames: string[];
+    fileName: string;
     tags: Tag[];
     copies: number[];
     source: number;

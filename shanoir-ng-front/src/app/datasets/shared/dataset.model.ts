@@ -40,7 +40,7 @@ export abstract class Dataset extends Entity {
     @Field() processings: DatasetProcessing[] = [];
     @Field() inPacs: boolean;
     @Field() bidsDataType: string; // BIDS datasets only: folder the dataset was imported from (anat, eeg...)
-    @Field() fileNames: string[]; // BIDS datasets only: names of the stored files
+    @Field() fileName: string; // BIDS datasets only: name of the stored file
     @Field() tags: Tag[];
     @Field() copies: number[];
     @Field() source: number;
