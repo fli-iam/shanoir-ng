@@ -250,6 +250,13 @@ public interface DatasetService {
     void populateCenterId(List<Dataset> datasets);
 
     /**
+     * Populate the BIDS datasets of a list with the names of their stored files
+     *
+     * @param datasets a list of datasets
+     */
+    void populateBidsFileNames(List<Dataset> datasets);
+
+    /**
      * Return the first ancestor which has not been produced by a pipeline
      *
      * @param dataset a dataset

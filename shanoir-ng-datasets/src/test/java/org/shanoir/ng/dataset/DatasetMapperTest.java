@@ -84,14 +84,17 @@ public class DatasetMapperTest {
         dataset.setId(DATASET_ID);
         dataset.setOriginMetadata(new DatasetMetadata());
         dataset.setBidsDataType("eeg");
+        dataset.setFileNames(List.of("sub-4_ses-7_electrodes.tsv"));
         final List<DatasetDTO> datasetDTOs = datasetMapper.datasetListToDatasetDTOListWithMetadata(List.of(dataset));
         Assertions.assertEquals("eeg", datasetDTOs.get(0).getBidsDataType());
+        Assertions.assertEquals(List.of("sub-4_ses-7_electrodes.tsv"), datasetDTOs.get(0).getFileNames());
     }
 
     @Test
     public void nonBidsDatasetHasNoBidsDataTypeTest() throws ParseException {
         final DatasetDTO datasetDTO = datasetMapper.datasetToDatasetDTOWithMetadata(createDataset());
         Assertions.assertNull(datasetDTO.getBidsDataType());
+        Assertions.assertNull(datasetDTO.getFileNames());
     }
 
     @Test
