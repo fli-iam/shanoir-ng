@@ -729,15 +729,17 @@ public class DatasetServiceImpl implements DatasetService {
         Map<Long, BidsDataset> bidsDatasets = new HashMap<>();
         for (Dataset dataset : datasets) {
             if (dataset instanceof BidsDataset bidsDataset) {
-                bidsDataset.setFileNames(new ArrayList<>());
+                bidsDataset.setFileName(null);
                 bidsDatasets.put(bidsDataset.getId(), bidsDataset);
             }
         }
         if (bidsDatasets.isEmpty()) return;
+        // rows are ordered by file id: keep the first file of each dataset
         for (Object[] row : repository.findDatasetIdsAndFilePaths(new ArrayList<>(bidsDatasets.keySet()))) {
+            BidsDataset bidsDataset = bidsDatasets.get((Long) row[0]);
             String path = (String) row[1];
-            if (path != null) {
-                bidsDatasets.get((Long) row[0]).getFileNames().add(path.substring(path.lastIndexOf('/') + 1));
+            if (bidsDataset.getFileName() == null && path != null) {
+                bidsDataset.setFileName(path.substring(path.lastIndexOf('/') + 1));
             }
         }
     }

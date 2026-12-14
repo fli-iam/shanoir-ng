@@ -250,7 +250,8 @@ public interface DatasetService {
     void populateCenterId(List<Dataset> datasets);
 
     /**
-     * Populate the BIDS datasets of a list with the names of their stored files
+     * Populate the BIDS datasets of a list with the name of their stored file
+     * (the first one by file id if a dataset has several)
      *
      * @param datasets a list of datasets
      */
