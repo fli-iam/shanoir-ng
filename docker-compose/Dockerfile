@@ -289,7 +289,7 @@ CMD ["-Dspring.aot.enabled=true", "-jar", "/shanoir-ng-users.jar"]
 
 ################ keycloak ##################################################
 
-FROM quay.io/keycloak/keycloak:26.8.0 AS keycloak-base
+FROM quay.io/keycloak/keycloak:26.8.2 AS keycloak-base
 
 # keycloak options (https://www.keycloak.org/server/all-config)
 #
@@ -384,7 +384,7 @@ FROM node:26-alpine3.24 AS front-dev
 
 WORKDIR /app
 
-RUN npm install -g @angular/cli@22.1.8
+RUN npm install -g @angular/cli@22.3.0
 
 
 

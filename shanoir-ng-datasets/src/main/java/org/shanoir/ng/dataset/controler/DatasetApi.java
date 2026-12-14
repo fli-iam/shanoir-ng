@@ -316,16 +316,16 @@ public interface DatasetApi {
             @Parameter(description = "Decide if you want to download dicom (dcm) or nifti (nii) files.") @Valid
             @RequestParam(value = "format", required = false, defaultValue = "dcm") String format, HttpServletResponse response) throws RestServiceException, EntityNotFoundException, IOException;
 
-    @Operation(summary = "downloadStatistics", description = "Download statistics from the entire database")
+    @Operation(summary = "downloadDatasetStatistics", description = "Download statistics from the entire database")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "exported statistics"),
         @ApiResponse(responseCode = "401", description = "unauthorized"),
         @ApiResponse(responseCode = "403", description = "forbidden"),
         @ApiResponse(responseCode = "404", description = "no dataset found"),
         @ApiResponse(responseCode = "500", description = "unexpected error")})
-    @GetMapping(value = "/downloadStatistics")
+    @GetMapping(value = "/downloadDatasetStatistics")
     @PreAuthorize("hasRole('ADMIN')")
-    ResponseEntity<String> downloadStatistics(
+    ResponseEntity<String> downloadDatasetStatistics(
             @Parameter(description = "Study name including regular expression", required = false) @Valid
             @RequestParam(value = "studyNameInRegExp", required = false) String studyNameInRegExp,
             @Parameter(description = "Study name excluding regular expression", required = false) @Valid
@@ -335,7 +335,7 @@ public interface DatasetApi {
             @Parameter(description = "Subject name excluding regular expression", required = false) @Valid
             @RequestParam(value = "subjectNameOutRegExp", required = false) String subjectNameOutRegExp) throws RestServiceException, IOException, InterruptedException;
 
-    @Operation(summary = "downloadStatistics", description = "Download statistics for event")
+    @Operation(summary = "downloadDatStatistics", description = "Download statistics for event")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "download ok"),
         @ApiResponse(responseCode = "401", description = "unauthorized"),
