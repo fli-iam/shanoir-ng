@@ -29,9 +29,10 @@ import org.shanoir.ng.datasetacquisition.model.mr.MrDatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.pet.PetDatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.xa.XaDatasetAcquisition;
 import org.shanoir.ng.shared.paging.PageImpl;
+import org.shanoir.ng.studycard.dto.mapper.StudyCardMapper;
 import org.springframework.data.domain.Page;
 
-@Mapper(componentModel = "spring", config = DatasetAcquisitionMappingConfig.class)
+@Mapper(componentModel = "spring", config = DatasetAcquisitionMappingConfig.class, uses = StudyCardMapper.class)
 public interface DatasetAcquisitionMapper {
 
     ////// Entity to DTO
@@ -107,6 +108,16 @@ public interface DatasetAcquisitionMapper {
     @Mapping(target = "studyCard", expression = "java(null)")
     DatasetAcquisitionDTO acquisitionToAcquisitionWithExaminationDTO(DatasetAcquisition datasetAcquisition);
 
+    /**
+     * Some context of usage :
+     * - Loading form
+     */
+    @Named("withExamination")
+    @Mapping(target = "examination", source = "examination", qualifiedByName = "withStudy")
+    @Mapping(target = "copies", expression = "java(null)")
+    @Mapping(target = "source", expression = "java(null)")
+    @Mapping(target = "studyCard", source = "studyCard", qualifiedByName = "id")
+    DatasetAcquisitionDTO acquisitionToAcquisitionWithExaminationAndStudyCardDTO(DatasetAcquisition datasetAcquisition);
 
 
     ////// DTO to entity
