@@ -30,6 +30,7 @@ import org.shanoir.ng.shared.mapper.StudyMapperImpl;
 import org.shanoir.ng.shared.mapper.SubjectMapperImpl;
 import org.shanoir.ng.shared.model.Study;
 import org.shanoir.ng.shared.paging.PageImpl;
+import org.shanoir.ng.studycard.dto.mapper.StudyCardMapperImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -43,7 +44,8 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
     DatasetAcquisitionMapperImpl.class,
     ExaminationMapperImpl.class,
     SubjectMapperImpl.class,
-    StudyMapperImpl.class
+    StudyMapperImpl.class,
+    StudyCardMapperImpl.class
 })
 public class DatasetAcquisitionMapperPagingTest {
 

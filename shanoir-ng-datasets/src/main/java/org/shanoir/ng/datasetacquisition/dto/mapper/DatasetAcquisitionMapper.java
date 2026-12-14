@@ -112,11 +112,11 @@ public interface DatasetAcquisitionMapper {
      * Some context of usage :
      * - Loading form
      */
-    @Named("withExamination")
+    @Named("withExaminationAndStudyCard")
     @Mapping(target = "examination", source = "examination", qualifiedByName = "withStudy")
     @Mapping(target = "copies", expression = "java(null)")
     @Mapping(target = "source", expression = "java(null)")
-    @Mapping(target = "studyCard", source = "studyCard", qualifiedByName = "id")
+    @Mapping(target = "studyCard", source = "studyCard", qualifiedByName = "idOnly")
     DatasetAcquisitionDTO acquisitionToAcquisitionWithExaminationAndStudyCardDTO(DatasetAcquisition datasetAcquisition);
 
 
