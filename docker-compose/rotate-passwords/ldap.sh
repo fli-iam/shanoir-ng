@@ -10,16 +10,22 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 
-# Run by rotate-passwords.sh with sh inside the 'ldap' container: sets the passwords of the two
-# LDAP admin accounts to the values the container was created with (.env):
+# Run by rotate-passwords.sh with sh inside a container of the 'ldap' service, with the values of
+# .env. Sets the passwords of the two LDAP admin accounts:
 #  - cn=admin,cn=config            LDAP_CONFIGPASS
 #  - cn=admin,<base dn>            LDAP_ROOTPASS (also used by dcm4chee-arc)
-# Both are the olcRootPW of their database in cn=config, changed while bound as cn=admin,cn=config.
-# OLD_CONFIG_PASSWORD: current password of cn=admin,cn=config, when it is neither the new one nor
-# 'secret' (the image default).
+# Both are the olcRootPW of their database in cn=config.
+#
+# Two steps, given as first argument:
+#  set    in a one-off container where slapd is not running: cn=config is changed offline
+#         (slapmodify), so the current passwords do not matter
+#  check  in the service started normally: both accounts log in with their new password
 
 set -e
 umask 077
+
+step=${1:?usage: ldap.sh set|check}
+config_dir=/etc/openldap/slapd.d
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -27,56 +33,68 @@ trap 'rm -rf "$tmp"' EXIT
 # passwords go through files (-y, -T), not the command line
 pwfile() { printf '%s' "$2" > "$tmp/$1"; echo "$tmp/$1"; }
 
-for i in $(seq 60) ; do
-	ldapsearch -x -H ldap://localhost -s base -b '' >/dev/null 2>&1 && break
-	sleep 1
-done
-
-config_pw=
-for pw in "$LDAP_CONFIGPASS" "${OLD_CONFIG_PASSWORD:-}" secret ; do
-	if [ -n "$pw" ] && ldapwhoami -x -H ldap://localhost -D cn=admin,cn=config -y "$(pwfile try "$pw")" >/dev/null 2>&1 ; then
-		config_pw="$pw"
-		break
+set_passwords()
+{
+	if [ ! -f "$config_dir/cn=config.ldif" ] ; then
+		echo "error: no LDAP configuration in $config_dir" >&2
+		return 1
 	fi
-done
-if [ -z "$config_pw" ] ; then
-	echo "error: cannot bind as cn=admin,cn=config with the password of .env nor with 'secret':" \
-		"set the current one in SHANOIR_OLD_PACS_LDAP_CONFIG_PASSWORD (see README)" >&2
-	exit 1
-fi
-pwfile config "$config_pw" >/dev/null
+	# databases with an admin account: "dn<TAB>root dn"
+	dbs=$(slapcat -n0 -F "$config_dir" -o ldif_wrap=no -a '(olcRootDN=*)' 2>/dev/null \
+		| awk '/^dn: /{dn=substr($0,5)} /^olcRootDN: /{printf "%s\t%s\n", dn, substr($0,12)}')
+	config_db=$(printf '%s\n' "$dbs" | awk -F '\t' '$2 == "cn=admin,cn=config" {print $1}')
+	data_db=$(printf '%s\n' "$dbs" | awk -F '\t' '$2 != "cn=admin,cn=config" {print $1}')
+	root_dn=$(printf '%s\n' "$dbs" | awk -F '\t' '$2 != "cn=admin,cn=config" {print $2}')
+	if [ -z "$config_db" ] || [ -z "$data_db" ] || [ "$(printf '%s\n' "$data_db" | wc -l)" != 1 ] ; then
+		echo "error: cannot find the LDAP databases of cn=config and of the base dn" >&2
+		return 1
+	fi
 
-# database of the base dn (the one whose root dn is not cn=admin,cn=config)
-data_db=$(ldapsearch -LLL -x -H ldap://localhost -D cn=admin,cn=config -y "$tmp/config" \
-		-b cn=config '(olcRootDN=*)' olcRootDN \
-	| awk '/^dn: /{dn=substr($0,5)} /^olcRootDN: /{if ($2 != "cn=admin,cn=config") print dn}')
-root_dn=$(ldapsearch -LLL -x -H ldap://localhost -D cn=admin,cn=config -y "$tmp/config" \
-		-b "$data_db" -s base olcRootDN | awk '/^olcRootDN: /{print $2}')
-if [ -z "$data_db" ] || [ -z "$root_dn" ] ; then
-	echo "error: cannot find the LDAP database of the base dn" >&2
-	exit 1
-fi
-
-root_hash=$(slappasswd -T "$(pwfile root "$LDAP_ROOTPASS")")
-config_hash=$(slappasswd -T "$(pwfile newconfig "$LDAP_CONFIGPASS")")
-ldapmodify -x -H ldap://localhost -D cn=admin,cn=config -y "$tmp/config" >/dev/null <<EOF
+	root_hash=$(slappasswd -T "$(pwfile root "$LDAP_ROOTPASS")")
+	config_hash=$(slappasswd -T "$(pwfile config "$LDAP_CONFIGPASS")")
+	cat > "$tmp/modify.ldif" <<EOF
 dn: $data_db
 changetype: modify
 replace: olcRootPW
 olcRootPW: $root_hash
 
-dn: olcDatabase={0}config,cn=config
+dn: $config_db
 changetype: modify
 replace: olcRootPW
 olcRootPW: $config_hash
 EOF
-echo "    $root_dn: password set"
-echo "    cn=admin,cn=config: password set"
+	# the files keep the owner slapd runs as
+	owner=$(stat -c %u:%g "$config_dir/cn=config.ldif")
+	slapmodify -n0 -F "$config_dir" -l "$tmp/modify.ldif" >/dev/null
+	chown -R "$owner" "$config_dir"
+	echo "    $root_dn: password set"
+	echo "    cn=admin,cn=config: password set"
+}
 
-if ldapwhoami -x -H ldap://localhost -D "$root_dn" -y "$tmp/root" >/dev/null 2>&1 &&
-   ldapwhoami -x -H ldap://localhost -D cn=admin,cn=config -y "$tmp/newconfig" >/dev/null 2>&1 ; then
+check_passwords()
+{
+	for _ in $(seq 60) ; do
+		ldapsearch -x -H ldap://localhost -s base -b '' >/dev/null 2>&1 && break
+		sleep 1
+	done
+	pwfile root "$LDAP_ROOTPASS" >/dev/null
+	pwfile config "$LDAP_CONFIGPASS" >/dev/null
+	if ! ldapwhoami -x -H ldap://localhost -D cn=admin,cn=config -y "$tmp/config" >/dev/null 2>&1 ; then
+		echo "error: cn=admin,cn=config cannot bind with its new password" >&2
+		return 1
+	fi
+	root_dn=$(ldapsearch -LLL -o ldif_wrap=no -x -H ldap://localhost -D cn=admin,cn=config -y "$tmp/config" \
+			-b cn=config '(olcRootDN=*)' olcRootDN \
+		| awk '/^olcRootDN: /{dn=substr($0,12); if (dn != "cn=admin,cn=config") print dn}')
+	if [ -z "$root_dn" ] || ! ldapwhoami -x -H ldap://localhost -D "$root_dn" -y "$tmp/root" >/dev/null 2>&1 ; then
+		echo "error: the LDAP root account ($root_dn) cannot bind with its new password" >&2
+		return 1
+	fi
 	echo "    checked: new passwords accepted"
-else
-	echo "error: an LDAP admin account cannot bind with its new password" >&2
-	exit 1
-fi
+}
+
+case "$step" in
+	set) set_passwords ;;
+	check) check_passwords ;;
+	*) echo "usage: ldap.sh set|check" >&2; exit 1 ;;
+esac

@@ -372,8 +372,8 @@ Service             | Accounts                                              | Ri
 `dcm4chee-database` | `SHANOIR_PACS_DATABASE_USER`                          | unchanged
 `ldap`              | `cn=admin,dc=dcm4che,dc=org`, `cn=admin,cn=config`    | unchanged
 
-`dcm4chee-database` and `ldap` are only handled when the PACS is enabled
-(`COMPOSE_PROFILES=full`).
+`dcm4chee-database` and `ldap` are only handled when the configuration has the
+PACS.
 
 **Procedure** (the services are unavailable until the last step):
 
@@ -381,8 +381,8 @@ Service             | Accounts                                              | Ri
    ```
    docker compose down
    ```
-2. update the configuration: first keep a copy of the current `.env`
-   (`cp .env .env.old`), then `git pull` and set the new passwords in `.env`
+   The script refuses to run while a database or LDAP is still running.
+2. update the configuration: `git pull` and set the new passwords in `.env`
    (`./check-env.sh` lists the missing variables). Keep from the existing
    install:
    * the account names (`SHANOIR_*_DB_USER`, `SHANOIR_PACS_DATABASE_USER`):
@@ -391,45 +391,20 @@ Service             | Accounts                                              | Ri
    * `SHANOIR_KEYCLOAK_PASSWORD`, `VIP_CLIENT_SECRET` and
      `NEUROBAGEL_CLIENT_SECRET`: Keycloak stores them when its realm is
      created, the script does not change them (see the notes).
-
-   If the current root passwords are not the old defaults (e.g. a second
-   rotation), give them to the next step, from the copy of `.env` (see the
-   notes): the script cannot find them by itself, and without them it stops
-   on the first database.
 3. apply them
    ```
    ./rotate-passwords.sh
    ```
-   It starts each database with the new `.env`, changes the accounts, then
-   checks that each one logs in with its new password (`checked: ...` lines).
-   It stops at the first error.
+   For each database, it changes the accounts, starts the database normally,
+   then checks that each account logs in with its new password (`checked: ...`
+   lines). It stops at the first error; once it is fixed, run it again.
 4. start shanoir with the new passwords
    ```
    ./deploy.sh
    ```
 
 **Notes**
-* The script finds the current passwords by itself when they are the old
-  defaults, or already the new ones: running it again is harmless. If an
-  install changed them, give the current ones for the run:
-  ```
-  SHANOIR_OLD_DB_ROOT_PASSWORD=...           \
-  SHANOIR_OLD_KEYCLOAK_DB_ROOT_PASSWORD=...  \
-  SHANOIR_OLD_PACS_LDAP_CONFIG_PASSWORD=...  \
-  ./rotate-passwords.sh
-  ```
-  The PACS database needs no old password, and the LDAP root password is
-  changed through the LDAP config account.
-* The same procedure changes the passwords later, e.g. after a leak. The
-  current passwords are then the ones of the previous `.env`: keep a copy of it
-  until the rotation is done, e.g.
-  ```
-  old() { grep "^$1=" .env.old | cut -d= -f2-; }
-  SHANOIR_OLD_DB_ROOT_PASSWORD="$(old SHANOIR_DB_ROOT_PASSWORD)"                    \
-  SHANOIR_OLD_KEYCLOAK_DB_ROOT_PASSWORD="$(old SHANOIR_KEYCLOAK_DB_ROOT_PASSWORD)"  \
-  SHANOIR_OLD_PACS_LDAP_CONFIG_PASSWORD="$(old SHANOIR_PACS_LDAP_CONFIG_PASSWORD)"  \
-  ./rotate-passwords.sh
-  ```
+* The same procedure changes the passwords later, e.g. after a leak.
 * Not handled by the script:
   * RabbitMQ: on installs created before its volume was fixed, the account is
     created from `.env` at the next start. To change its password later, see

@@ -17,7 +17,7 @@
 
 set -e
 
-for i in $(seq 60) ; do
+for _ in $(seq 60) ; do
 	pg_isready -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" && break
 	sleep 1
 done
