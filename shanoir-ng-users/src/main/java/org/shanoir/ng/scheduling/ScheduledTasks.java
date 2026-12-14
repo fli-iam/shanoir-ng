@@ -141,7 +141,7 @@ public class ScheduledTasks {
 
     private void checkUserPasswordExpirationDate() {
         LocalDate today = LocalDate.now();
-        LocalDate limit = today.plusMonths(1);
+        LocalDate limit = today.plusDays(30);
 
         List<User> usersToNotify = userService.getUsersWithPasswordExpiringOn(limit);
         for (User user : usersToNotify) {
