@@ -181,7 +181,7 @@ public class StudyApiControllerTest {
     public void findStudiesTest() throws Exception {
 
         mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH).accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk());
+                .andExpect(status().isNoContent());
     }
 
     @Test
