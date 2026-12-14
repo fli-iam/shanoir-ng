@@ -36,6 +36,7 @@ import org.shanoir.ng.dataset.dto.DatasetDownloadData;
 import org.shanoir.ng.dataset.dto.DatasetLight;
 import org.shanoir.ng.dataset.dto.DatasetStudyCenter;
 import org.shanoir.ng.dataset.dto.VolumeByFormatDTO;
+import org.shanoir.ng.dataset.modality.BidsDataset;
 import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.model.DatasetExpression;
@@ -255,6 +256,7 @@ public class DatasetServiceImpl implements DatasetService {
             }
         }
         populateInPacs(List.of(dataset));
+        populateBidsFileNames(List.of(dataset));
         populateCenterId(List.of(dataset));
         return dataset;
     }
@@ -288,6 +290,7 @@ public class DatasetServiceImpl implements DatasetService {
     public List<Dataset> findByIdIn(List<Long> ids) {
         List<Dataset> datasets = Utils.toList(repository.findByIdsWithProcessingAncestorsAndExamination(ids));
         populateInPacs(datasets);
+        populateBidsFileNames(datasets);
         populateCenterId(datasets);
         return datasets;
     }
@@ -371,6 +374,7 @@ public class DatasetServiceImpl implements DatasetService {
         if (KeycloakUtil.getTokenRoles().contains("ROLE_ADMIN")) {
             Page<Dataset> page = repository.findAllWithProcessingAncestorsAndExamination(pageable);
             populateInPacs(page.getContent());
+            populateBidsFileNames(page.getContent());
             populateCenterId(page.getContent());
             return page;
         }
@@ -397,6 +401,7 @@ public class DatasetServiceImpl implements DatasetService {
         if (!hasRestrictions) {
             Page<Dataset> page = repository.findByStudyIdsWithProcessingAncestorsAndExamination(accessibleStudyIds, pageable);
             populateInPacs(page.getContent());
+            populateBidsFileNames(page.getContent());
             populateCenterId(page.getContent());
             return page;
         }
@@ -415,6 +420,7 @@ public class DatasetServiceImpl implements DatasetService {
 
         datasets = datasets.subList(pageable.getPageSize() * pageable.getPageNumber(), Math.min(datasets.size(), pageable.getPageSize() * (pageable.getPageNumber() + 1)));
         populateInPacs(datasets);
+        populateBidsFileNames(datasets);
         populateCenterId(datasets);
 
         Page<Dataset> page = new PageImpl<>(datasets, pageable, size);
@@ -430,6 +436,7 @@ public class DatasetServiceImpl implements DatasetService {
     public List<Dataset> findBySubjectId(Long subjectId) {
         List<Dataset> datasets = Utils.toList(repository.findBySubjectId(subjectId));
         populateInPacs(datasets);
+        populateBidsFileNames(datasets);
         return datasets;
     }
 
@@ -468,6 +475,7 @@ public class DatasetServiceImpl implements DatasetService {
     public List<Dataset> findByAcquisition(Long acquisitionId) {
         List<Dataset> datasets = Utils.toList(repository.findByAcquisitionIdWithProcessingAncestorsAndExamination(acquisitionId));
         populateInPacs(datasets);
+        populateBidsFileNames(datasets);
         populateCenterId(datasets);
         return datasets;
     }
@@ -485,6 +493,7 @@ public class DatasetServiceImpl implements DatasetService {
                     +studycardId, studyIds);
         }
         populateInPacs(datasets);
+        populateBidsFileNames(datasets);
         populateCenterId(datasets);
         return datasets;
     }
@@ -493,6 +502,7 @@ public class DatasetServiceImpl implements DatasetService {
     public List<Dataset> findByExaminationId(Long examinationId) {
         List<Dataset> datasets = repository.findByExaminationIdWithProcessingAncestorsAndExamination(examinationId);
         populateInPacs(datasets);
+        populateBidsFileNames(datasets);
         populateCenterId(datasets);
         return datasets;
     }
@@ -501,6 +511,7 @@ public class DatasetServiceImpl implements DatasetService {
     public List<Dataset> findDatasetAndOutputByExaminationId(Long examinationId) {
         List<Dataset> datasets = repository.findByIdsWithProcessingAncestorsAndExamination(repository.findDatasetAndOutputByExaminationId(examinationId));
         populateInPacs(datasets);
+        populateBidsFileNames(datasets);
         populateCenterId(datasets);
         return datasets;
     }
@@ -710,6 +721,25 @@ public class DatasetServiceImpl implements DatasetService {
         List<Long> ids = datasets.stream().map(Dataset::getId).collect(Collectors.toList());
         Set<Long> withExpressions = repository.findDatasetIdsHavingExpressions(ids);
         datasets.forEach(d -> d.setInPacs(withExpressions.contains(d.getId())));
+    }
+
+    @Override
+    public void populateBidsFileNames(List<Dataset> datasets) {
+        if (datasets == null) return;
+        Map<Long, BidsDataset> bidsDatasets = new HashMap<>();
+        for (Dataset dataset : datasets) {
+            if (dataset instanceof BidsDataset bidsDataset) {
+                bidsDataset.setFileNames(new ArrayList<>());
+                bidsDatasets.put(bidsDataset.getId(), bidsDataset);
+            }
+        }
+        if (bidsDatasets.isEmpty()) return;
+        for (Object[] row : repository.findDatasetIdsAndFilePaths(new ArrayList<>(bidsDatasets.keySet()))) {
+            String path = (String) row[1];
+            if (path != null) {
+                bidsDatasets.get((Long) row[0]).getFileNames().add(path.substring(path.lastIndexOf('/') + 1));
+            }
+        }
     }
 
     public void  populateCenterId(List<Dataset> datasets) {

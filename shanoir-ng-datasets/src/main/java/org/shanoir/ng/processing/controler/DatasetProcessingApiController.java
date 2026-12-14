@@ -143,6 +143,7 @@ public class DatasetProcessingApiController implements DatasetProcessingApi {
         DatasetProcessing datasetProcessing = repository.findByIdWithInputs(datasetProcessingId).orElseThrow(() -> new EntityNotFoundException(DatasetProcessing.class, datasetProcessingId));
         List<Dataset> inputDatasets = datasetProcessing.getInputDatasets();
         datasetService.populateInPacs(inputDatasets);
+        datasetService.populateBidsFileNames(inputDatasets);
         datasetService.populateCenterId(inputDatasets);
         return new ResponseEntity<>(datasetMapper.datasetListToDatasetDTOListWithMetadata(inputDatasets), HttpStatus.OK);
     }
@@ -153,6 +154,7 @@ public class DatasetProcessingApiController implements DatasetProcessingApi {
         DatasetProcessing datasetProcessing = repository.findByIdWithOutputs(datasetProcessingId).orElseThrow(() -> new EntityNotFoundException(DatasetProcessing.class, datasetProcessingId));
         List<Dataset> outputDatasets = datasetProcessing.getOutputDatasets();
         datasetService.populateInPacs(outputDatasets);
+        datasetService.populateBidsFileNames(outputDatasets);
         return new ResponseEntity<>(datasetMapper.datasetListToDatasetDTOListWithProcessing(outputDatasets), HttpStatus.OK);
     }
 
