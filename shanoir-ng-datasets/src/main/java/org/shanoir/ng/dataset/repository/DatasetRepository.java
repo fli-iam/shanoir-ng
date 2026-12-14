@@ -396,8 +396,10 @@ public interface DatasetRepository extends PagingAndSortingRepository<Dataset, L
     @Query(value = "SELECT d.id FROM Dataset d")
     List<Long> findAllIds(Sort sort);
 
-    @NativeQuery(value = "SELECT d.id from dataset d WHERE d.creation_date >= CURDATE() - INTERVAL 1 DAY "
-            + "AND d.creation_date <  CURDATE() "
+    @NativeQuery(value = "SELECT d.id FROM dataset d "
+            + "JOIN dataset_acquisition acq ON d.dataset_acquisition_id = acq.id "
+            + "WHERE acq.import_date >= CURDATE() - INTERVAL 1 DAY "
+            + "AND acq.import_date <  CURDATE() "
             + "AND d.is_consistent IS NULL")
     List<Long> findNewIds();
 
