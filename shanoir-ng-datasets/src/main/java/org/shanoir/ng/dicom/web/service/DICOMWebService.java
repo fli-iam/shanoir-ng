@@ -19,6 +19,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
 import org.apache.hc.client5.http.classic.methods.HttpDelete;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
@@ -90,6 +91,9 @@ public class DICOMWebService {
     private static final String CONTENT_TYPE = "&contentType";
 
     private static final String REJECT_SUFFIX = "/reject/113001%5EDCM";
+
+    /** Number of bytes of a PACS error answer kept in a log line or an exception message. */
+    private static final int MAX_ANSWER_LENGTH = 500;
 
     private CloseableHttpClient httpClient;
 
@@ -637,14 +641,43 @@ public class DICOMWebService {
                 // No DICOM instance present in PACS, nothing to reject: we continue with deletion
                 LOG.warn(response.getCode() + ": No instance to reject in PACS for rejectURL: " + url);
             } else {
-                LOG.error(response.getCode() + ": Could not reject instance from PACS: " + response.getReasonPhrase()
-                        + " for rejectURL: " + url);
-                throw new ShanoirException(response.getCode() + ": Could not reject instance from PACS: " + response.getReasonPhrase()
-                        + " for rejectURL: " + url);
+                String answer = readAnswer(response);
+                String message = response.getCode() + ": Could not reject instance from PACS: " + response.getReasonPhrase()
+                        + " for rejectURL: " + url + (answer.isEmpty() ? "" : " - response: " + answer);
+                LOG.error(message);
+                throw new ShanoirException(message);
             }
         } catch (IOException e) {
             LOG.error("Could not reject instance from PACS: for rejectURL: " + url, e);
             throw new ShanoirException("Could not reject instance from PACS: for rejectURL: " + url, e);
+        }
+    }
+
+    /**
+     * What the PACS answered, on one line and cut after {@link #MAX_ANSWER_LENGTH} bytes (then ended by
+     * "..."), or an empty string if it answered nothing or the answer cannot be read. dcm4chee reports why a
+     * request failed in the body of its error response and does not log it, so the status line alone
+     * leaves nothing to start from. Never throws: it must not hide the error being reported.
+     */
+    private static String readAnswer(CloseableHttpResponse response) {
+        try {
+            HttpEntity entity = response.getEntity();
+            if (entity == null) {
+                return "";
+            }
+            try (InputStream content = entity.getContent()) {
+                if (content == null) {
+                    return "";
+                }
+                byte[] raw = content.readNBytes(MAX_ANSWER_LENGTH + 1);
+                boolean cut = raw.length > MAX_ANSWER_LENGTH;
+                String answer = new String(raw, 0, Math.min(raw.length, MAX_ANSWER_LENGTH), StandardCharsets.UTF_8)
+                        .replaceAll("\\s+", " ").trim();
+                return cut ? answer + "..." : answer;
+            }
+        } catch (IOException | RuntimeException e) {
+            LOG.debug("Could not read the answer of the PACS", e);
+            return "";
         }
     }
 
