@@ -879,9 +879,17 @@ public class MainWindow extends JFrame {
         notificationPanel.setBorder(BorderFactory.createLineBorder(Color.black));
         editCurrentUploadsPanel.add(notificationPanel, BorderLayout.CENTER);
 
+        // Same height for the query panel and the patient verification panel,
+        // so that their bottom borders are aligned
+        int topPanelsHeight = Math.max(queryPanel.getPreferredSize().height, editPanel.getPreferredSize().height);
+        queryPanel.setPreferredSize(new Dimension(queryPanel.getPreferredSize().width, topPanelsHeight));
+        editPanel.setPreferredSize(new Dimension(editPanel.getPreferredSize().width, topPanelsHeight));
+
         final JSplitPane mainSplitPane = new JSplitPane();
         mainSplitPane.setLeftComponent(splitPaneQueryAndDicomTree);
         mainSplitPane.setRightComponent(editCurrentUploadsPanel);
+        // Wide enough left column to display the query panel labels on one line
+        mainSplitPane.setDividerLocation(480);
         notificationPanel.setLayout(gBLPanel);
 
         /**

@@ -10,12 +10,6 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 
-# Only nginx (443) and the dcm4chee DICOM (11112) and HL7 (2575) ports are published on
-# all interfaces. The other ports are only for the administrators of this host: they
-# are bound to 127.0.0.1 (reach them from another machine through an SSH tunnel, e.g.
-# 'ssh -L 8081:127.0.0.1:8081 <host>'). Docker publishes ports past the host firewall,
-# so a port bound to all interfaces is reachable from the network even if the
-# firewall blocks it. The containers reach each other on shanoir_ng_network.
 services:
   #
   # Keycloak: database and service
@@ -87,7 +81,7 @@ services:
   #
   rabbitmq:
     container_name: "${SHANOIR_PREFIX}rabbitmq"
-    image: rabbitmq:3.10.7
+    image: rabbitmq:4.4.1
     # fixed node name (rabbit@rabbitmq): RabbitMQ keeps its data in mnesia/rabbit@<hostname>,
     # so with the default hostname (the container id) every new container started empty
     hostname: rabbitmq
@@ -104,10 +98,10 @@ services:
     networks:
       - shanoir_ng_network
   #
-  # Init service: run and stop. Create temporary certificate
+  # Init service: run and stop. Create a temporary certificate
   # related to SHANOIR_URL_HOST for all Shanoir microservices
-  # and set rights on log folder for native images
-  #  
+  # and set rights on the log folder for native images
+  #
   init-cert-and-logs:
     container_name: "${SHANOIR_PREFIX}init-cert-and-logs"
     image: "${SHANOIR_REGISTRY:?is not set, see .env.example}/init-cert-and-logs:${SHANOIR_IMAGE_TAG:?is not set, see .env.example}"

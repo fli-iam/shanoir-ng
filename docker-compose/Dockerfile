@@ -384,7 +384,7 @@ FROM node:26-alpine3.24 AS front-dev
 
 WORKDIR /app
 
-RUN npm install -g @angular/cli@22.1.8
+RUN npm install -g @angular/cli@22.3.0
 
 
 

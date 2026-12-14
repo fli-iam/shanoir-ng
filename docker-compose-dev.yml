@@ -86,7 +86,7 @@ services:
   #
   rabbitmq:
     container_name: "${SHANOIR_PREFIX}rabbitmq"
-    image: rabbitmq:3.10.7
+    image: rabbitmq:4.4.1
     # fixed node name (rabbit@rabbitmq): RabbitMQ keeps its data in mnesia/rabbit@<hostname>,
     # so with the default hostname (the container id) every new container started empty
     hostname: rabbitmq
@@ -121,9 +121,9 @@ services:
     networks:
       - shanoir_ng_network
   #
-  # Init service: run and stop. Create temporary certificate
+  # Init service: run and stop. Create a temporary certificate
   # related to SHANOIR_URL_HOST for all Shanoir microservices
-  # and set rights on log folder for native images
+  # and set rights on the log folder for native images
   #
   init-cert-and-logs:
     container_name: "${SHANOIR_PREFIX}init-cert-and-logs"
