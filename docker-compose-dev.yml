@@ -565,6 +565,7 @@ services:
       - INTEGRATION_TESTS_SHANOIR_USER_PASSWORD
     depends_on:
       - nginx
+    profiles: [integration-tests]
     networks:
       - shanoir_ng_network
 
