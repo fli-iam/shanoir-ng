@@ -192,6 +192,16 @@ public interface EmailService {
     void notifyUserAccessRequestExtensionRefused(User user, IdName study);
 
     void notifyAdminsAccessRequestExtensionRequest(IdName user, IdName study, LocalDate extensionDate);
+
+    /**
+     * Send an email to user if its password expires in 1 month
+     *
+     * @param user user.
+     * @param expirationDate expiration date of password.
+     * @throws MailException
+     */
+    void notifyUserPasswordRequiresUpdate(User user, LocalDate expirationDate) throws MailException;
+
     /**
      * Send an announcement to each of the given users as an individual email.
      * A failure on one recipient is logged and does not prevent sending to the
