@@ -18,10 +18,10 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.shanoir.ng.importer.model.PseudonymusHashValues;
+import org.shanoir.ng.shared.jackson.LocalDateDeserializer;
 
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 public class Subject {
 

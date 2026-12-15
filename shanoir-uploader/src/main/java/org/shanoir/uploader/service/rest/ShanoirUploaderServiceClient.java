@@ -63,11 +63,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMultipart;
 import jakarta.mail.util.ByteArrayDataSource;
+import tools.jackson.core.JacksonException;
 
 /**
  *
@@ -565,7 +564,7 @@ public class ShanoirUploaderServiceClient {
                             apiResponseMessages.getOrDefault(code, "unknown status code"));
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         } catch (Exception e) {
             LOG.error(e.getMessage(), e);
@@ -627,7 +626,7 @@ public class ShanoirUploaderServiceClient {
                             + apiResponseMessages.getOrDefault(code, "unknown status code") + ")");
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         }
         return null;
@@ -649,7 +648,7 @@ public class ShanoirUploaderServiceClient {
                             + apiResponseMessages.getOrDefault(code, "unknown status code") + ")");
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         }
         return null;
@@ -894,7 +893,7 @@ public class ShanoirUploaderServiceClient {
             } catch (Exception e) {
                 LOG.error(e.getMessage(), e);
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         }
         return null;
@@ -1115,7 +1114,7 @@ public class ShanoirUploaderServiceClient {
                             + apiResponseMessages.getOrDefault(code, "unknown status code") + ")");
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         } catch (Exception ioE) {
             LOG.error(ioE.getMessage(), ioE);
@@ -1157,7 +1156,7 @@ public class ShanoirUploaderServiceClient {
                             + apiResponseMessages.getOrDefault(code, "unknown status code") + ")");
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         } catch (Exception ioE) {
             LOG.error(ioE.getMessage(), ioE);
@@ -1180,7 +1179,7 @@ public class ShanoirUploaderServiceClient {
             } catch (Exception e) {
                 LOG.error(e.getMessage(), e);
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         }
         return null;
@@ -1204,7 +1203,7 @@ public class ShanoirUploaderServiceClient {
             } catch (Exception e) {
                 LOG.error(e.getMessage(), e);
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         }
         return null;
@@ -1224,7 +1223,7 @@ public class ShanoirUploaderServiceClient {
                             + apiResponseMessages.getOrDefault(code, "unknown status code") + ")");
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         } catch (Exception ioE) {
             LOG.error(ioE.getMessage(), ioE);
@@ -1264,7 +1263,7 @@ public class ShanoirUploaderServiceClient {
             } catch (Exception e) {
                 LOG.error(e.getMessage(), e);
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         }
         return null;
@@ -1287,7 +1286,7 @@ public class ShanoirUploaderServiceClient {
             } catch (Exception e) {
                 LOG.error(e.getMessage(), e);
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         }
         return null;
@@ -1325,7 +1324,7 @@ public class ShanoirUploaderServiceClient {
                             + apiResponseMessages.getOrDefault(code, "unknown status code") + ")");
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         } catch (Exception ioE) {
             LOG.error(ioE.getMessage(), ioE);
@@ -1366,7 +1365,7 @@ public class ShanoirUploaderServiceClient {
                             + apiResponseMessages.getOrDefault(code, "unknown status code") + ")");
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         } catch (Exception ioE) {
             LOG.error(ioE.getMessage(), ioE);
@@ -1425,7 +1424,7 @@ public class ShanoirUploaderServiceClient {
                             + ", message: " + apiResponseMessages.getOrDefault(code, "unknown status code") + ")");
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         }
         return null;

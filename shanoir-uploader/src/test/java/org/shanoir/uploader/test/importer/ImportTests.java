@@ -80,7 +80,7 @@ import org.shanoir.uploader.utils.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class ImportTests extends AbstractTest {
@@ -699,7 +699,7 @@ public class ImportTests extends AbstractTest {
 
     private void startImportJobFromDicomZip(ImportJobBase importJob, org.shanoir.uploader.model.rest.Subject subjectREST,
             Examination examination, org.shanoir.uploader.model.rest.Study study)
-            throws JsonProcessingException, Exception {
+            throws JacksonException, Exception {
         importJob.setStudyId(study.getId());
         importJob.setStudyName(study.getName());
         StudyCard studyCard = study.getStudyCards().get(0);
@@ -730,7 +730,7 @@ public class ImportTests extends AbstractTest {
     private void startImportJobFromDicomZipNoStudyCard(ImportJobBase importJob,
             org.shanoir.uploader.model.rest.Subject subjectREST,
             Examination examination, org.shanoir.uploader.model.rest.Study study, Long acquisitionEquipmentId)
-            throws JsonProcessingException, Exception {
+            throws JacksonException, Exception {
         importJob.setStudyId(study.getId());
         importJob.setStudyName(study.getName());
         importJob.setStudyCardId(null);
