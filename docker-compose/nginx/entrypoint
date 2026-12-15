@@ -140,7 +140,7 @@ configure_instance()
 	sed -i "s\"SHANOIR_INSTANCE_NAME\"$SHANOIR_INSTANCE_NAME\"g
 		s/SHANOIR_INSTANCE_COLOR/$instance_color/g
 		s/SHANOIR_USER_COLOR/$user_color/g
-		" /etc/nginx/html/assets/css/common.css /etc/nginx/html/styles*.css
+		" /etc/nginx/html/assets/css/common.css /etc/nginx/html/styles*.css /etc/nginx/html/assets/env.js
 }
 
 configure_keycloak_adapter_mode()
