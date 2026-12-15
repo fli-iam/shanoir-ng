@@ -90,4 +90,9 @@ public interface ExecutionService {
      * @return ExecutionStatus
      */
     ExecutionStatus getExecutionStatusFromVipIdentifier(String identifier);
+
+    /**
+     * Set all monitoring that are stuck in RUNNING status with failure status
+     */
+    void setRunningMonitoringInFailure();
 }

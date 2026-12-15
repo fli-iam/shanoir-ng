@@ -54,6 +54,7 @@ import org.shanoir.ng.shared.repository.SubjectRepository;
 import org.shanoir.ng.shared.security.ControllerSecurityService;
 import org.shanoir.ng.study.rights.ampq.RabbitMqStudyUserService;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
+import org.shanoir.ng.utils.ModelsUtil;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -135,7 +136,7 @@ public class DatasetDownloaderServiceTest {
     private RabbitMqStudyUserService rabbitMqStudyUserService;
 
     private Subject subject = new Subject(3L, "name");
-    private Study study = new Study(1L, "studyName", false);
+    private Study study = ModelsUtil.createStudy(1L, "studyName");
 
     private DatasetAcquisition dsAcq = new MrDatasetAcquisition();
     private DatasetMetadata updatedMetadata = new DatasetMetadata();

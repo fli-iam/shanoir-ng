@@ -14,6 +14,7 @@
 
 package org.shanoir.ng.eeg.model;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Entity;
@@ -67,6 +68,7 @@ public class Event extends HalEntity {
 
     }
 
+    @JsonCreator(mode = JsonCreator.Mode.DISABLED)
     public Event(Event other, Dataset d) {
         this.type = other.getType();
         this.description = other.getDescription();

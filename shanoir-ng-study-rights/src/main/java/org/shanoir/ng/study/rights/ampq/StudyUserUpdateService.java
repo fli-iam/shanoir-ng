@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.StreamSupport;
 
 import org.shanoir.ng.shared.security.rights.StudyUserRight;
 import org.shanoir.ng.study.rights.StudyUser;
@@ -29,7 +30,6 @@ import org.shanoir.ng.study.rights.command.StudyUserCommand;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.keyvalue.core.IterableConverter;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -86,7 +86,7 @@ public class StudyUserUpdateService {
             }
             studyUserRepository.saveAll(toBeCreated);
         }
-        int updateSize = IterableConverter.toList(toBeUpdatedDb).size();
+        long updateSize = StreamSupport.stream(toBeUpdatedDb.spliterator(), false).count();
         if (updateSize > 0) {
             LOG.debug("Updating {} study-user(s)", updateSize);
             studyUserRepository.saveAll(toBeUpdatedDb);

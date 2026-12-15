@@ -366,8 +366,8 @@ public abstract class Dataset extends AbstractEntity {
     public String getName() {
         if (updatedMetadata != null && !StringUtils.isEmpty(updatedMetadata.getName())) {
             return updatedMetadata.getName();
-        } else if (!StringUtils.isEmpty(originMetadata.getName())) {
-            return originMetadata.getName();
+        } else if (!StringUtils.isEmpty(getOriginMetadata().getName())) {
+            return getOriginMetadata().getName();
         } else {
             final StringBuilder result = new StringBuilder();
             result.append(this.getId());

@@ -236,8 +236,6 @@ public class ExecutionMonitoringServiceImpl implements ExecutionMonitoringServic
 
         to.setDatasetProcessingType(from.getDatasetProcessingType());
         to.setComment(from.getComment());
-        to.setInputDatasets(from.getInputDatasets());
-        to.setOutputDatasets(from.getOutputDatasets());
         to.setProcessingDate(from.getProcessingDate());
         to.setStudyId(from.getStudyId());
     }

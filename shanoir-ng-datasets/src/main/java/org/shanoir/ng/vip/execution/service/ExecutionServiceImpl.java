@@ -35,6 +35,7 @@ import org.shanoir.ng.vip.execution.dto.ExecutionCandidateDTO;
 import org.shanoir.ng.vip.execution.dto.VipExecutionDTO;
 import org.shanoir.ng.vip.executionMonitoring.model.ExecutionMonitoring;
 import org.shanoir.ng.vip.executionMonitoring.model.ExecutionStatus;
+import org.shanoir.ng.vip.executionMonitoring.repository.ExecutionMonitoringRepository;
 import org.shanoir.ng.vip.executionMonitoring.service.ExecutionMonitoringServiceImpl;
 import org.shanoir.ng.vip.output.exception.ResultHandlerException;
 import org.shanoir.ng.vip.processingResource.service.ProcessingResourceServiceImpl;
@@ -77,6 +78,9 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     @Autowired
     private ExecutionMonitoringServiceImpl executionMonitoringService;
+
+    @Autowired
+    private ExecutionMonitoringRepository repository;
 
     @Autowired
     private ProcessingResourceServiceImpl processingResourceService;
@@ -221,6 +225,15 @@ public class ExecutionServiceImpl implements ExecutionService {
             LOG.error("Failed to get VIP execution status for execution : " + identifier);
         }
         return null;
+    }
+
+    @Transactional // For the moment not needed, but do not hesitate to split if you observe performance/memory issue
+    public void setRunningMonitoringInFailure() {
+        List<ExecutionMonitoring> monitoringList = repository.findAllByStatus(ExecutionStatus.RUNNING);
+        for (ExecutionMonitoring monitoring : monitoringList) {
+            monitoring.setStatus(ExecutionStatus.EXECUTION_FAILED);
+        }
+        repository.saveAll(monitoringList);
     }
 
     /**
