@@ -21,6 +21,7 @@ import org.shanoir.ng.importer.model.PseudonymusHashValues;
 
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateDeserializer;
 
 public class Subject {
 

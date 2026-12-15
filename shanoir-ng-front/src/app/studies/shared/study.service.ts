@@ -156,7 +156,7 @@ export class StudyService extends EntityService<Study> implements OnDestroy {
             .then(this.mapSubjectList);
     }
 
-    private findStudiesICanImport(): Promise<Study[]> {
+    findStudiesICanImport(): Promise<Study[]> {
         if (this.keycloakService.isUserAdmin()) {
             return this.getAll();
         } else {
@@ -280,15 +280,6 @@ export class StudyService extends EntityService<Study> implements OnDestroy {
 
     deleteUserFromStudy(studyId: number, userId: number): Promise<void> {
       return firstValueFrom(this.http.delete<void>(AppUtils.BACKEND_API_STUDY_DELETE_USER + "/" + studyId + "/" + userId));
-    }
-
-    exportBIDSByStudyId(studyId: number) {
-        if (!studyId) throw Error('study id is required');
-        this.http.get(AppUtils.BACKEND_API_BIDS_EXPORT_URL + '/studyId/' + studyId, {
-            reportProgress: true,
-            observe: 'events',
-            responseType: 'blob'
-        });
     }
 
     validateStudyForBIDS(studyId: number, path: string): Promise<any> {

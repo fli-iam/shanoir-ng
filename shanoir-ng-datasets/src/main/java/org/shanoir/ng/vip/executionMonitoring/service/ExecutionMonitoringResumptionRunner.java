@@ -14,8 +14,11 @@
 
 package org.shanoir.ng.vip.executionMonitoring.service;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import org.shanoir.ng.processing.service.DatasetProcessingService;
 import org.shanoir.ng.shared.configuration.RabbitMQConfiguration;
 import org.shanoir.ng.shared.event.ShanoirEvent;
 import org.shanoir.ng.shared.event.ShanoirEventType;
@@ -35,9 +38,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 @Profile("!test")
@@ -47,6 +49,9 @@ public class ExecutionMonitoringResumptionRunner implements ApplicationRunner {
 
     @Autowired
     private ExecutionMonitoringService executionMonitoringService;
+
+    @Autowired
+    private DatasetProcessingService processingService;
 
     @Autowired
     private ExecutionService executionService;
@@ -70,10 +75,11 @@ public class ExecutionMonitoringResumptionRunner implements ApplicationRunner {
      * @throws SecurityException
      */
     @Override
-    public void run(ApplicationArguments args) throws EntityNotFoundException, SecurityException, JsonProcessingException {
+    public void run(ApplicationArguments args) throws EntityNotFoundException, SecurityException {
         try { // Execution resumption
             SecurityContextUtil.initAuthenticationContext("ROLE_ADMIN");
-            List<ExecutionMonitoring> runningMonitorings = executionMonitoringRepository.findByStatus(ExecutionStatus.RUNNING);
+            List<ExecutionMonitoring> runningMonitorings = executionMonitoringRepository.findByStatusAndStartDateGreaterThanEqual(ExecutionStatus.RUNNING, Instant.now().minus(1, ChronoUnit.DAYS).toEpochMilli());
+            LOG.info("Found {} execution monitorings to resume", runningMonitorings.size());
             for (ExecutionMonitoring monitoring : runningMonitorings) {
                 if (monitoring.getIdentifier() == null) {
                     // No VIP identifier yet, so there is nothing to poll: skip it. This is NOT necessarily a dead
@@ -101,6 +107,9 @@ public class ExecutionMonitoringResumptionRunner implements ApplicationRunner {
                     }
                 }
             }
+
+            executionService.setRunningMonitoringInFailure();
+            processingService.setRunningProcessingInFailure();
         } catch (Exception ignored) {
              //Try-catch is only for dodging container shutdown if exception is raised (due to @Component state)
         }

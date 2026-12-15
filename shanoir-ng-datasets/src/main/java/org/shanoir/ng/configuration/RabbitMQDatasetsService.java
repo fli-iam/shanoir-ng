@@ -14,8 +14,8 @@
 
 package org.shanoir.ng.configuration;
 
-import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -35,6 +35,7 @@ import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.examination.model.Examination;
 import org.shanoir.ng.examination.repository.ExaminationRepository;
 import org.shanoir.ng.examination.service.ExaminationService;
+import org.shanoir.ng.importer.service.ImporterMailService;
 import org.shanoir.ng.shared.configuration.RabbitMQConfiguration;
 import org.shanoir.ng.shared.core.model.IdName;
 import org.shanoir.ng.shared.dataset.RelatedDataset;
@@ -58,6 +59,7 @@ import org.shanoir.ng.shared.service.SubjectService;
 import org.shanoir.ng.solr.service.SolrService;
 import org.shanoir.ng.storage.StorageException;
 import org.shanoir.ng.study.rights.ampq.RabbitMqStudyUserService;
+import org.shanoir.ng.study.rights.command.StudyUserCommand;
 import org.shanoir.ng.studycard.model.QualityCard;
 import org.shanoir.ng.studycard.model.StudyCard;
 import org.shanoir.ng.studycard.repository.QualityCardRepository;
@@ -80,9 +82,9 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * RabbitMQ configuration.
@@ -119,6 +121,9 @@ public class RabbitMQDatasetsService {
 
     @Autowired
     private SolrService solrService;
+
+    @Autowired
+    private ImporterMailService importerMailService;
 
     @Autowired
     @Lazy
@@ -162,7 +167,8 @@ public class RabbitMQDatasetsService {
             autoDelete = "false", durable = "true", type = ExchangeTypes.FANOUT)), containerFactory = "multipleConsumersFactory"
     )
     public void receiveMessage(String commandArrStr) {
-        listener.receiveStudyUsers(commandArrStr);
+        StudyUserCommand[] commands = objectMapper.readValue(commandArrStr, StudyUserCommand[].class);
+        listener.receiveStudyUsers(Arrays.asList(commands));
     }
 
     /**
@@ -223,11 +229,11 @@ public class RabbitMQDatasetsService {
      * the the Amqp exception correctly arrives back to rabbitmq.
      *
      * @param subjectStr
-     * @throws JsonProcessingException
-     * @throws JsonMappingException
+     * @throws JacksonException
+     * @throws DatabindException
      */
     @Transactional
-    protected void manageSubjectUpdate(final String subjectStr) throws JsonProcessingException, JsonMappingException {
+    protected void manageSubjectUpdate(final String subjectStr) throws DatabindException {
         Subject subject = objectMapper.readValue(subjectStr, Subject.class);
         subject = subjectRepository.save(subject);
         LOG.info("Subject replicated in MS Datasets with ID: {} and Name: {}",
@@ -263,7 +269,7 @@ public class RabbitMQDatasetsService {
     }
 
     @Transactional
-    protected void manageSubjectBatchUpdate(final String subjectBatchStr) throws JsonProcessingException {
+    protected void manageSubjectBatchUpdate(final String subjectBatchStr) {
         SubjectBatchDTO batchDTO = objectMapper.readValue(subjectBatchStr, SubjectBatchDTO.class);
         Set<Long> allStudyIds = new HashSet<>();
         List<Long> allSubjectIds = new ArrayList<>();
@@ -296,7 +302,7 @@ public class RabbitMQDatasetsService {
 
     @RabbitListener(queues = RabbitMQConfiguration.CENTER_UPDATE_QUEUE, containerFactory = "singleConsumerFactory")
     @RabbitHandler
-    public void receiveCenterUpdate(final String centerStr) throws JsonMappingException, JsonProcessingException {
+    public void receiveCenterUpdate(final String centerStr) throws DatabindException {
         Center center = objectMapper.readValue(centerStr, Center.class);
         saveCenter(center);
     }
@@ -308,7 +314,7 @@ public class RabbitMQDatasetsService {
 
     @RabbitListener(queues = RabbitMQConfiguration.CENTER_DELETE_QUEUE, containerFactory = "singleConsumerFactory")
     @RabbitHandler
-    public void receiveCenterDelete(final Long centerId) throws JsonMappingException, JsonProcessingException {
+    public void receiveCenterDelete(final Long centerId) throws DatabindException {
         deleteCenter(centerId);
     }
 
@@ -339,10 +345,25 @@ public class RabbitMQDatasetsService {
                     throw new AmqpRejectAndDontRequeueException("Cannot instanciate " + clazz.getSimpleName() + " class through reflection. It is a programming error.", e);
                 }
             }
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             LOG.error("Could not read value transmit as Subject class through RabbitMQ", e);
             throw new AmqpRejectAndDontRequeueException(RABBIT_MQ_ERROR);
         }
+    }
+
+    /**
+     * Receives a subject id and says if some of its examinations were copied into another study.
+     * Called synchronously by the studies microservice before deleting a subject: such a subject
+     * cannot be deleted, as the deletion of its copied examinations would be refused.
+     *
+     * @param subjectId the subject id
+     * @return true if at least one examination of the subject has been copied
+     */
+    @RabbitListener(queues = RabbitMQConfiguration.SUBJECT_HAS_COPIED_DATA_QUEUE, containerFactory = "multipleConsumersFactory")
+    @RabbitHandler
+    @Transactional
+    public boolean subjectHasCopiedData(Long subjectId) {
+        return examinationRepository.existsCopyOfSubjectExaminations(subjectId);
     }
 
     /**
@@ -482,7 +503,7 @@ public class RabbitMQDatasetsService {
                 examinationService.getExtraDataSizeByStudyId(studyId));
         try {
             return objectMapper.writeValueAsString(dto);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error("Error while serializing StudyVolumeStorageDTO.", e);
             throw new AmqpRejectAndDontRequeueException(e);
         }
@@ -503,7 +524,7 @@ public class RabbitMQDatasetsService {
         });
         try {
             return objectMapper.writeValueAsString(studyStorageVolumes);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error("Error while serializing HashMap<Long, StudyVolumeStorageDTO>.", e);
             throw new AmqpRejectAndDontRequeueException(e);
         }
@@ -612,7 +633,7 @@ public class RabbitMQDatasetsService {
                     } catch (DatasetCopyService.NotFoundDatasetIdException e) {
                         LOG.error("[CopyDatasets] No dataset found with id = " + e.getDatasetId() + ", copy aborted for dataset " + datasetParentId);
                         errors.add("No dataset found with id = " + e.getDatasetId() + ", copy aborted for dataset " + datasetParentId);
-                    } catch (JsonProcessingException e) {
+                    } catch (JacksonException e) {
                         LOG.error("[CopyDatasets] Error processing json during the copy of dataset " + datasetParentId, e);
                         errors.add("Error processing json during the copy of dataset " + datasetParentId + ": " + e.getMessage());
                     } catch (Exception e) {
@@ -631,8 +652,10 @@ public class RabbitMQDatasetsService {
             event.setProgress(1.0f);
             event.setReport(buildReport(datasetParentIds, countProcessed, countAlreadyExist, countCopy, countSuccess, errors));
             eventService.publishEvent(event);
-            if (!newDatasets.isEmpty())
+            if (!newDatasets.isEmpty()) {
                 solrService.indexDatasets(newDatasets);
+                sendDatasetsCopiedEmail(studyId, newDatasets.size(), propagatedExams, userId);
+            }
 
         } catch (Exception e) {
             if (event != null) {
@@ -647,6 +670,20 @@ public class RabbitMQDatasetsService {
         }
     }
 
+    /**
+     * Notify the members of the target study, a failure must never fail the copy.
+     */
+    private void sendDatasetsCopiedEmail(Long studyId, int copiedDatasetCount, StudyExaminationsDTO propagatedExams, Long userId) {
+        try {
+            List<Long> examinationIds = propagatedExams.getExaminations().stream()
+                    .map(StudyExaminationsDTO.StudyExaminationDTO::getExaminationId)
+                    .toList();
+            importerMailService.sendDatasetsCopiedEmail(studyId, copiedDatasetCount, examinationIds, userId);
+        } catch (Exception e) {
+            LOG.error("[CopyDatasets] Could not send the datasets copied email for study {}", studyId, e);
+        }
+    }
+
     private void propagateExaminations(StudyExaminationsDTO propagatedExams) throws ShanoirException {
         Long userId = KeycloakUtil.getTokenUserId();
         try {
@@ -658,7 +695,7 @@ public class RabbitMQDatasetsService {
                             objectMapper.writeValueAsString(propagatedExams),
                             ShanoirEvent.SUCCESS,
                             propagatedExams.getStudyId()));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new ShanoirException("Error processing json during the propagation of examinations after dataset copy.", e);
         }
     }

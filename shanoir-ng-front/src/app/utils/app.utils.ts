@@ -21,6 +21,9 @@ import { environment } from '@env/environment';
 export const SHANOIR_DPO_EMAIL = environment.dpoMail;
 export const SHANOIR_CONTACT_EMAIL = environment.contactMail;
 
+// Name of the shanoir instance (SHANOIR_INSTANCE_NAME), empty when none was chosen
+export const SHANOIR_INSTANCE_NAME = environment.instanceName;
+
 // Base urls
 const url = window.location;
 export const BACKEND_API_URL = url.protocol + "//" + url.hostname + "/shanoir-ng";
@@ -168,6 +171,9 @@ export const BACKEND_API_VIP_EXEC_MONITORING_URL: string = BACKEND_API_DATASET_M
 
 // Custom sentence to introduce the Shanoir instance on welcome page
 export const FRONTEND_WELCOME_INTRODUCTION: string = "This is an instance of the Shanoir database.";
+
+// Mail supplier blacklist conf
+export const SHANOIR_MAIL_SUPPLIER_BLACK_LIST: string = environment.shanoirMailSupplierBlacklist;
 
 export function hasUniqueError(error: any, fieldName: string): boolean {
     let hasUniqueError = false;

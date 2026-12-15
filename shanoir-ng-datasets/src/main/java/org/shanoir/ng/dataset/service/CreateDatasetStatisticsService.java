@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -49,7 +48,7 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.StoredProcedureQuery;
 
 @Service
-public class CreateStatisticsService {
+public class CreateDatasetStatisticsService {
 
     @Autowired
     private ShanoirEventService eventService;
@@ -62,7 +61,7 @@ public class CreateStatisticsService {
     private static final String ZIP = ".zip";
     private static final String JAVA_IO_TMPDIR = "java.io.tmpdir";
     public static final String TSV_FILE_PREFIX = "shanoirExportStatistics";
-    private static final Logger LOG = LoggerFactory.getLogger(CreateStatisticsService.class);
+    private static final Logger LOG = LoggerFactory.getLogger(CreateDatasetStatisticsService.class);
 
     private File recreateFile(final String fileName) throws IOException {
         File file = new File(fileName);
@@ -227,7 +226,7 @@ public class CreateStatisticsService {
         String tmpDir = System.getProperty(JAVA_IO_TMPDIR);
         long expirationTime = System.currentTimeMillis() - 6 * 60 * 60 * 1000;
 
-        try (Stream<Path> paths = Files.walk(Paths.get(tmpDir), 2)) {
+        try (Stream<Path> paths = Files.walk(Path.of(tmpDir), 2)) {
             paths
                 .filter(Files::isRegularFile)
                 .filter(path -> path.getFileName().toString().startsWith(TSV_FILE_PREFIX))
