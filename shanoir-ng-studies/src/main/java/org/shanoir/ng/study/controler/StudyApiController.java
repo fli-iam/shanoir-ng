@@ -182,8 +182,6 @@ public class StudyApiController implements StudyApi {
         return new ResponseEntity<>(studiesDTO, HttpStatus.OK);
     }
 
-    @Override
-    @Transactional
     public ResponseEntity<List<IdNameCenterStudyDTO>> findStudiesNamesAndCenters() {
         List<IdNameCenterStudyDTO> studiesDTO = new ArrayList<>();
         final List<Study> studies = studyService.findAll(false, false);
