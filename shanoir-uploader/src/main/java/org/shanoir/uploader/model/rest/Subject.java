@@ -18,10 +18,6 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.shanoir.ng.importer.model.PseudonymusHashValues;
-import org.shanoir.ng.shared.jackson.LocalDateDeserializer;
-
-import tools.jackson.databind.annotation.JsonDeserialize;
-import tools.jackson.databind.annotation.JsonSerialize;
 
 public class Subject {
 
@@ -31,8 +27,6 @@ public class Subject {
 
     private String identifier;
 
-    @JsonDeserialize(using = LocalDateDeserializer.class)
-    @JsonSerialize(using = LocalDateSerializer.class)
     private LocalDate birthDate;
 
     private HemisphericDominance languageHemisphericDominance;
