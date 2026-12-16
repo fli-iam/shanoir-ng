@@ -19,6 +19,7 @@ import java.util.List;
 
 import org.shanoir.ng.profile.model.Profile;
 import org.shanoir.ng.shared.core.model.IdName;
+import org.shanoir.ng.study.model.SubjectNameConfig;
 import org.shanoir.ng.studycenter.StudyCenterDTO;
 import org.shanoir.ng.tag.model.TagDTO;
 
@@ -37,6 +38,12 @@ public class IdNameCenterStudyDTO extends IdName {
     private Profile profile;
 
     private Integer studyCardPolicy;
+
+    /** Regex built from subjectNameConfig, null when the study has no subject name pattern. */
+    private String subjectNamePattern;
+
+    /** Lets clients propose a subject name, e.g. with the right center index; null when not configured. */
+    private SubjectNameConfig subjectNameConfig;
 
     /**
      * Ids of the centers the connected user is restricted to on this study, mirroring
@@ -94,6 +101,22 @@ public class IdNameCenterStudyDTO extends IdName {
 
     public void setStudyCardPolicy(Integer studyCardPolicy) {
         this.studyCardPolicy = studyCardPolicy;
+    }
+
+    public String getSubjectNamePattern() {
+        return subjectNamePattern;
+    }
+
+    public void setSubjectNamePattern(String subjectNamePattern) {
+        this.subjectNamePattern = subjectNamePattern;
+    }
+
+    public SubjectNameConfig getSubjectNameConfig() {
+        return subjectNameConfig;
+    }
+
+    public void setSubjectNameConfig(SubjectNameConfig subjectNameConfig) {
+        this.subjectNameConfig = subjectNameConfig;
     }
 
     public List<Long> getRestrictedCenterIds() {

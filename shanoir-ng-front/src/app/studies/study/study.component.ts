@@ -45,6 +45,8 @@ import { Subject } from '../../subjects/shared/subject.model';
 import { SubjectService } from '../../subjects/shared/subject.service';
 import { User } from '../../users/shared/user.model';
 import { UserService } from '../../users/shared/user.service';
+import { centerIndexes, firstNamePrefix, isSubjectNamePatternEnabled, nonBlankCustomPrefixes, SubjectNameConfig, usesCenterIndex }
+    from '../shared/subject-name-config.model';
 import { capitalsAndUnderscoresToDisplayable, isDarkColor } from '../../utils/app.utils';
 import { SuperPromise } from "../../utils/super-promise";
 import { StudyCenter } from '../shared/study-center.model';
@@ -66,6 +68,7 @@ import { LocalDateFormatPipe } from "../../shared/localLanguage/localDateFormat.
 import { SizePipe } from "../../shared/utils/size.pipe";
 import { DaysLeftPipe } from "../../shared/localLanguage/daysLeft.pipe";
 
+import { SubjectNamePatternComponent } from './subject-name-pattern/subject-name-pattern.component';
 import { Selection } from './tree.service';
 import { CopyFromCsvComponent } from "./copy-csv.component";
 
@@ -75,7 +78,7 @@ import { CopyFromCsvComponent } from "./copy-csv.component";
     styleUrls: ['study.component.css'],
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [NgClass, FormsModule, ReactiveFormsModule, FormFooterComponent, RouterLink, DatepickerComponent, SelectBoxComponent, CheckboxComponent, TooltipComponent, LoadingBarComponent, TagCreatorComponent, TableComponent, StudyUserListComponent, QualityControlComponent,
-        BidsTreeComponent, StudyHistoryComponent, KeyValuePipe, LocalDateFormatPipe, DaysLeftPipe, SizePipe, CopyFromCsvComponent, ExecutionTemplateListComponent, StudyEmailMembersComponent, StudyStatisticsComponent]
+        BidsTreeComponent, StudyHistoryComponent, KeyValuePipe, LocalDateFormatPipe, DaysLeftPipe, SizePipe, CopyFromCsvComponent, ExecutionTemplateListComponent, StudyEmailMembersComponent, StudyStatisticsComponent, SubjectNamePatternComponent]
 })
 
 export class StudyComponent extends EntityComponent<Study> {
@@ -106,6 +109,56 @@ export class StudyComponent extends EntityComponent<Study> {
     protected userExpiration: Date;
     protected userExpirationColor: string;
     public openPrefix: boolean = false;
+    /** Errors of the subject name pattern returned by the server when the study was saved. */
+    protected subjectNameConfigServerErrors: string[] = [];
+    /** "Use subject common name pattern" checked, saved or not. */
+    get useSubjectNamePattern(): boolean {
+        return isSubjectNamePatternEnabled(this.study?.subjectNameConfig);
+    }
+
+    /** "Use center index / prefix" checked as well, saved or not. */
+    get useCenterPrefix(): boolean {
+        return this.useSubjectNamePattern && !!this.study.subjectNameConfig.useCenterPrefix;
+    }
+
+    /** Beginning of the subject names shown before the center index in the Centers tab, e.g. "STUDY-". */
+    get centerIndexNamePrefix(): string {
+        const config: SubjectNameConfig = this.study?.subjectNameConfig;
+        if (!config) return '';
+        const prefix: string = firstNamePrefix(config, this.study.name) ?? (config.prefixType == 'CUSTOM' ? 'CustomPrefix' : 'StudyName');
+        return prefix + config.separator;
+    }
+
+    /**
+     * The subject name pattern block edits study.subjectNameConfig in place: the form control has
+     * to be updated and marked dirty by hand, otherwise the Update button stays disabled.
+     */
+    onSubjectNameConfigChange(config: SubjectNameConfig) {
+        this.study.subjectNameConfig = config;
+        this.subjectNameConfigServerErrors = [];
+        const control = this.form?.get('subjectNameConfig');
+        if (control) {
+            control.setValue(config);
+            control.markAsDirty();
+            control.updateValueAndValidity();
+        }
+        // whether a center index is needed depends on the config
+        this.form?.get('studyCenterList')?.updateValueAndValidity();
+    }
+
+    /** Messages of the errors of a field returned by the server with a 422 when the study was saved. */
+    private fieldErrorMessages(field: string): string[] {
+        const errors: { message?: string, code?: string }[] = this.saveError?.details?.fieldErrors?.[field] ?? [];
+        return errors.map(error => error.message || error.code).filter(message => !!message);
+    }
+
+    private subjectNameConfigValidator = (control: AbstractControl): ValidationErrors | null => {
+        const config: SubjectNameConfig = control.value;
+        if (isSubjectNamePatternEnabled(config) && config.prefixType == 'CUSTOM' && nonBlankCustomPrefixes(config).length == 0) {
+            return { customPrefixRequired: true };
+        }
+        return null;
+    }
 
     centerOptions: Option<IdName>[];
     profileOptions: Option<Profile>[];
@@ -314,7 +367,8 @@ export class StudyComponent extends EntityComponent<Study> {
             'inclusionRateUnit': [this.study.inclusionRateUnit],
             'sponsor': [this.study.sponsor, [Validators.minLength(2), Validators.maxLength(200)]],
             'principalInvestigator': [this.study.principalInvestigator, [Validators.minLength(2), Validators.maxLength(200)]],
-            'scientificAdvisor': [this.study.scientificAdvisor, [Validators.minLength(2), Validators.maxLength(200)]]
+            'scientificAdvisor': [this.study.scientificAdvisor, [Validators.minLength(2), Validators.maxLength(200)]],
+            'subjectNameConfig': [this.study.subjectNameConfig, [this.subjectNameConfigValidator]]
         });
 
         formGroup.setValidators(this.inclusionRatePairValidator.bind(this));
@@ -502,6 +556,9 @@ export class StudyComponent extends EntityComponent<Study> {
         if (!Array.isArray(this.study.studyCenterList) || this.study.studyCenterList.length == 0) {
             return { noCenter: true}
         }
+        if (usesCenterIndex(this.study.subjectNameConfig) && centerIndexes(this.study.studyCenterList).length == 0) {
+            return { centerIndexRequired: true };
+        }
         return null;
     }
 
@@ -654,7 +711,15 @@ export class StudyComponent extends EntityComponent<Study> {
         }).then(study => {
             if(!study){
                 if(this.saveError){
-                    this.consoleService.log('warn', this.saveError.message);
+                    this.subjectNameConfigServerErrors = this.fieldErrorMessages('subjectNameConfig');
+                    if (this.subjectNameConfigServerErrors.length) {
+                        // the block is in the Subjects tab: the user may have saved from another one
+                        // (through the fragment, as the tab links, so that they keep working)
+                        this.router.navigate(['.'], { relativeTo: this.activatedRoute, fragment: 'subjects', replaceUrl: true });
+                        this.consoleService.log('warn', 'Subject name pattern: ' + this.subjectNameConfigServerErrors.join(' / '));
+                    } else {
+                        this.consoleService.log('warn', this.saveError.message);
+                    }
                 }
                 return;
             }

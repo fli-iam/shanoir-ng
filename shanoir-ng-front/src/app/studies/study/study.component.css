@@ -54,4 +54,9 @@ td.volume-storage-total { border-top: 1px solid var(--grey); }
 .draft-title { font-style: italic; color: var(--greyer); }
 
 .copy-button { margin-left: 7px; }
+
+.pattern-info { max-width: 532px; margin-top: 8px; }
+.pattern-info a { color: var(--color-a); text-decoration: underline; cursor: pointer; }
+
 .right-button { margin-left: 4px !important; }
+.center-index-alert { display: block; width: auto; margin-top: 6px; }
