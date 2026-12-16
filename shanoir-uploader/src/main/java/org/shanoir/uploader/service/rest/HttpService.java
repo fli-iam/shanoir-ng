@@ -78,7 +78,7 @@ public class HttpService {
 
     private static final String DEV_LOCAL = "https://localhost";
 
-    private static final String DEV_LOCAL_DOCKER = "http://nginx";
+    private static final String DEV_LOCAL_DOCKER = "https://nginx";
 
     private static final String CONTENT_TYPE_MULTIPART = "multipart/related";
 
