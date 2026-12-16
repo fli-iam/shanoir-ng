@@ -21,8 +21,10 @@ import org.shanoir.ng.study.dto.IdNameCenterStudyDTO;
 import org.shanoir.ng.study.dto.StudyDTO;
 import org.shanoir.ng.study.dto.StudyLightDTO;
 import org.shanoir.ng.study.model.Study;
+import org.shanoir.ng.study.model.SubjectNameConfig;
 import org.shanoir.ng.studycenter.StudyCenterMapper;
 import org.shanoir.ng.subject.dto.mapper.SubjectMapper;
+import org.shanoir.ng.subject.service.SubjectNamePatterns;
 import org.shanoir.ng.tag.model.StudyTagMapper;
 import org.shanoir.ng.tag.model.TagMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,6 +79,9 @@ public abstract class StudyDecorator implements StudyMapper {
         simpleStudyDTO.setStudyCenterList(studyCenterMapper.studyCenterListToStudyCenterDTOList(study.getStudyCenterList()));
         //simpleStudyDTO.setTags(tagMapper.tagListToTagDTOList(study.getTags()));
         simpleStudyDTO.setProfile(study.getProfile());
+        simpleStudyDTO.setSubjectNamePattern(SubjectNamePatterns.toRegex(study));
+        SubjectNameConfig subjectNameConfig = SubjectNamePatterns.enabledConfig(study);
+        simpleStudyDTO.setSubjectNameConfig(subjectNameConfig == null ? null : subjectNameConfig.copy());
         return simpleStudyDTO;
     }
 
