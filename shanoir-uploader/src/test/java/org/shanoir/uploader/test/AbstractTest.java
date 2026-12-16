@@ -15,6 +15,8 @@
 package org.shanoir.uploader.test;
 
 import java.io.File;
+import java.net.URL;
+import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -466,6 +468,40 @@ public abstract class AbstractTest {
                 StudyUserRight.CAN_DOWNLOAD,
                 StudyUserRight.CAN_IMPORT));
         return su;
+    }
+
+    protected File resourceAsFile(String name) throws Exception {
+        URL url = getClass().getClassLoader().getResource(name);
+        Assertions.assertNotNull(url, "Test resource " + name + " not found.");
+
+        // IDE or "mvn test": already a real file
+        if ("file".equals(url.getProtocol())) {
+            return new File(url.toURI());
+        }
+
+        // Inside a jar: extract the file or folder to a temp directory
+        java.nio.file.Path tempDir = Files.createTempDirectory("shup-resource-");
+        java.net.JarURLConnection connection = (java.net.JarURLConnection) url.openConnection();
+        connection.setUseCaches(false);
+        String root = connection.getEntryName().replaceAll("/$", "");
+
+        try (java.util.jar.JarFile jar = connection.getJarFile()) {
+            for (java.util.jar.JarEntry entry : java.util.Collections.list(jar.entries())) {
+                if (!entry.getName().equals(root) && !entry.getName().startsWith(root + "/")) {
+                    continue;
+                }
+                java.nio.file.Path target = tempDir.resolve(entry.getName());
+                if (entry.isDirectory()) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.createDirectories(target.getParent());
+                    try (java.io.InputStream in = jar.getInputStream(entry)) {
+                        Files.copy(in, target);
+                    }
+                }
+            }
+        }
+        return tempDir.resolve(root).toFile();
     }
 
 }

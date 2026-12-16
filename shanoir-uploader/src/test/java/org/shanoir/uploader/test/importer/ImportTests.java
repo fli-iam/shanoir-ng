@@ -154,7 +154,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(ACR_PHANTOM_T1_DIR);
         Assertions.assertNotNull(resource, "Test resource folder " + ACR_PHANTOM_T1_DIR + " not found.");
-        File dicomSourceDir = new File(resource.toURI());
+        File dicomSourceDir = resourceAsFile(ACR_PHANTOM_T1_DIR);
 
         List<Patient> patients = ImportUtils.getPatientsFromDir(dicomSourceDir, true);
         Assertions.assertNotNull(patients);
@@ -249,7 +249,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(ACR_PHANTOM_T1_DIR);
         Assertions.assertNotNull(resource, "Test resource folder " + ACR_PHANTOM_T1_DIR + " not found.");
-        File dicomSourceDir = new File(resource.toURI());
+        File dicomSourceDir = resourceAsFile(ACR_PHANTOM_T1_DIR);
 
         List<Patient> patients = ImportUtils.getPatientsFromDir(dicomSourceDir, true);
         Assertions.assertNotNull(patients);
@@ -317,7 +317,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(TEST_MULTIPLE_EXAM_ZIP);
         Assertions.assertNotNull(resource, "Test resource " + TEST_MULTIPLE_EXAM_ZIP + " not found.");
-        File file = new File(resource.toURI());
+        File file = resourceAsFile(TEST_MULTIPLE_EXAM_ZIP);
 
         StudyCard studyCard = studyWithStudyCards.getStudyCards().get(0);
         ImportJobBase importJob = userClient.uploadMultipleDicom(file,
@@ -349,7 +349,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(TEST_MULTIPLE_EXAM_ZIP);
         Assertions.assertNotNull(resource, "Test resource " + TEST_MULTIPLE_EXAM_ZIP + " not found.");
-        File file = new File(resource.toURI());
+        File file = resourceAsFile(TEST_MULTIPLE_EXAM_ZIP);
 
         Long centerId = studyNoStudyCards.getStudyCenterList().get(0).getCenter().getId();
         // studyCardId 0L: mirrors the SC_DISABLED / "no study card" policy of this
@@ -383,7 +383,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(TEST_EEG_ZIP);
         Assertions.assertNotNull(resource, "Test resource " + TEST_EEG_ZIP + " not found.");
-        File file = new File(resource.toURI());
+        File file = resourceAsFile(TEST_EEG_ZIP);
 
         // 1. Upload the EEG zip: server unzips it and returns a first, near-empty job.
         EegImportJob uploadedJob = userClient.uploadEEGZip(file);
@@ -428,7 +428,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(TEST_BIDS_ZIP);
         Assertions.assertNotNull(resource, "Test resource " + TEST_BIDS_ZIP + " not found.");
-        File file = new File(resource.toURI());
+        File file = resourceAsFile(TEST_BIDS_ZIP);
 
         Long centerId = studyWithStudyCards.getStudyCards().get(0).getCenterId();
 
@@ -450,7 +450,7 @@ public class ImportTests extends AbstractTest {
 
         URL resource = getClass().getClassLoader().getResource(ACR_PHANTOM_T1_DIR);
         Assertions.assertNotNull(resource, "Test resource folder " + ACR_PHANTOM_T1_DIR + " not found.");
-        File dicomSourceDir = new File(resource.toURI());
+        File dicomSourceDir = resourceAsFile(ACR_PHANTOM_T1_DIR);
         Set<String[]> sopClassesAndTransferSyntaxes =
                 TestDicomServerSeeder.scanSopClassesAndTransferSyntaxes(dicomSourceDir);
 
@@ -803,17 +803,8 @@ public class ImportTests extends AbstractTest {
         }
     }
 
-    private ImportJobBase uploadDicomZip(final String fileName) {
-        try {
-            URL resource = getClass().getClassLoader().getResource(fileName);
-            if (resource != null) {
-                File file = new File(resource.toURI());
-                return userClient.uploadDicom(file);
-            }
-        } catch (Exception e) {
-            logger.error("Error while reading file: ", e);
-        }
-        return null;
+    private ImportJobBase uploadDicomZip(final String fileName) throws Exception {
+        return userClient.uploadDicom(resourceAsFile(fileName));
     }
 
     private void dumpImportJobJson(String importJobJson, String workFolder, String label) {
