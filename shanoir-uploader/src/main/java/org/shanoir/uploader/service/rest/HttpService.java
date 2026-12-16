@@ -78,7 +78,7 @@ public class HttpService {
 
     private static final String DEV_LOCAL = "https://localhost";
 
-    private static final String DEV_LOCAL_DOCKER = "https://172.17.0.1";
+    private static final String DEV_LOCAL_DOCKER = "http://nginx";
 
     private static final String CONTENT_TYPE_MULTIPART = "multipart/related";
 
@@ -156,7 +156,7 @@ public class HttpService {
             CloseableHttpResponse response = httpClient.execute(httpPost, context);
             return response;
         } catch (Exception e) {
-            LOG.error(e.getMessage());
+            LOG.error(e.getMessage(), e);
             throw e;
         }
     }
@@ -335,10 +335,10 @@ public class HttpService {
                     .setHostnameVerifier(NoopHostnameVerifier.INSTANCE)
                     .setTlsVersions(TLS.V_1_3, TLS.V_1_2)
                     .build();
-            LOG.debug("DEV SSLSocketFactory used.");
+            LOG.info("DEV SSLSocketFactory used.");
         } else {
             sslSocketFactory = TlsSocketFactories.withHostnameVerification(null, TLS.V_1_3, TLS.V_1_2);
-            LOG.debug("Standard SSLSocketFactory used with host name verification.");
+            LOG.info("Standard SSLSocketFactory used with host name verification.");
         }
         final HttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
                     .setMaxConnTotal(500)
