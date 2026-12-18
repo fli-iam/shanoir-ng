@@ -56,11 +56,13 @@ import org.springframework.context.annotation.ImportRuntimeHints;
 @ImportRuntimeHints(NativeImageHintsConfiguration.NativeImageHints.class)
 public class NativeImageHintsConfiguration {
 
-    static class NativeImageHints implements RuntimeHintsRegistrar {
+    public static class NativeImageHints implements RuntimeHintsRegistrar {
         @Override
         public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
             hints.resources().registerPattern("shanoir-shared.yml");
             hints.resources().registerPattern("data.sql");
+            hints.resources().registerPattern("scripts/data.sql");
+            hints.reflection().registerType(Long.class, MemberCategory.ACCESS_DECLARED_FIELDS);
             hints.reflection().registerType(
                     RabbitTemplate.class,
                     MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
@@ -93,6 +95,13 @@ public class NativeImageHintsConfiguration {
                     SingleLineSqlScriptExtractor.class,
                     MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
                     MemberCategory.INVOKE_DECLARED_METHODS);
+            hints.proxies().registerJdkProxy(
+                    org.hibernate.procedure.spi.ProcedureCallImplementor.class,
+                    org.hibernate.result.spi.ResultContext.class,
+                    org.hibernate.query.spi.QueryImplementor.class,
+                    org.hibernate.query.SelectionQuery.class,
+                    org.hibernate.query.spi.DomainQueryExecutionContext.class,
+                    org.hibernate.query.CommonQueryContract.class);
         }
     }
 
