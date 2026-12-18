@@ -115,7 +115,7 @@ public interface DatasetAcquisitionRepository extends PagingAndSortingRepository
             + "LEFT JOIN FETCH da.copies "
             + "LEFT JOIN FETCH da.source "
             + "WHERE da.id = :id")
-    Optional<DatasetAcquisition> findByIdWithSourceAndCopies(Long id);
+    Optional<DatasetAcquisition> findByIdWithSourceAndCopies(@Param("id") Long id);
 
     @Transactional(readOnly = true)
     default List<DatasetAcquisition> findByIdsWithDatasetsAndCopies(List<Long> ids) {

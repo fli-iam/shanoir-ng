@@ -243,26 +243,23 @@ public class DatasetServiceImpl implements DatasetService {
         }
     }
 
-    @Override
     @Transactional(readOnly = true)
     public Dataset findByIdWithProcessingAncestorsAndExaminationAndMetadata(final Long id) throws EntityNotFoundException {
-        Dataset dataset = repository.findByIdWithProcessingAncestorsAndExaminationAndMetadata(id).orElseThrow(() -> new EntityNotFoundException(Dataset.class, id));
-        if (dataset.getDatasetProcessing() != null) {
-            dataset.setDatasetAcquisition(dataset.getDatasetProcessing().getInputDatasets().stream().map(Dataset::getDatasetAcquisition).filter(Objects::nonNull).findFirst().orElse(null));
-            if (dataset.getDatasetAcquisition() != null) {
-                Hibernate.initialize(dataset.getDatasetAcquisition().getExamination());
-
-            }
-        }
-        populateInPacs(List.of(dataset));
-        populateCenterId(List.of(dataset));
-        return dataset;
+        return findByIdWithProcessingAncestorsAndExaminationAndMetadata(id, false);
     }
 
-    @Override
     @Transactional(readOnly = true)
     public Dataset findByIdWithProcessingAncestorsAndExaminationAndMetadataAndSourceAndCopies(final Long id) throws EntityNotFoundException {
-        Dataset dataset = repository.findByIdWithProcessingAncestorsAndExaminationAndMetadataAndSourceAndCopies(id).orElseThrow(() -> new EntityNotFoundException(Dataset.class, id));
+        return findByIdWithProcessingAncestorsAndExaminationAndMetadata(id, true);
+    }
+
+    public Dataset findByIdWithProcessingAncestorsAndExaminationAndMetadata(final Long id, boolean withSourceAndCopies) throws EntityNotFoundException {
+        Dataset dataset;
+        if (withSourceAndCopies) {
+            dataset = repository.findByIdWithProcessingAncestorsAndExaminationAndMetadataAndSourceAndCopies(id).orElseThrow(() -> new EntityNotFoundException(Dataset.class, id));
+        } else {
+            dataset = repository.findByIdWithProcessingAncestorsAndExaminationAndMetadata(id).orElseThrow(() -> new EntityNotFoundException(Dataset.class, id));
+        }
         if (dataset.getDatasetProcessing() != null) {
             dataset.setDatasetAcquisition(dataset.getDatasetProcessing().getInputDatasets().stream().map(Dataset::getDatasetAcquisition).filter(Objects::nonNull).findFirst().orElse(null));
             if (dataset.getDatasetAcquisition() != null) {
