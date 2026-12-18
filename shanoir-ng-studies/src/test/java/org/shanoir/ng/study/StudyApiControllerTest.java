@@ -153,7 +153,7 @@ public class StudyApiControllerTest {
         given(studyMapperMock.studyToStudyDTO(Mockito.any(Study.class))).willReturn(new StudyDTO());
         doNothing().when(studyServiceMock).deleteById(1L);
         given(storageService.loadStudyData(1L, "file.pdf")).willReturn(tempResource);
-        given(studyServiceMock.findAll()).willReturn(Arrays.asList(new Study()));
+        given(studyServiceMock.findAll(false, false)).willReturn(Arrays.asList(new Study()));
         given(studyServiceMock.findAllNames()).willReturn(Arrays.asList(new IdName()));
         given(studyServiceMock.create(Mockito.mock(Study.class))).willReturn(new Study());
         given(fieldEditionSecurityManager.validate(Mockito.any(Study.class))).willReturn(new FieldErrorMap());
@@ -181,7 +181,7 @@ public class StudyApiControllerTest {
     public void findStudiesTest() throws Exception {
 
         mvc.perform(MockMvcRequestBuilders.get(REQUEST_PATH).accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk());
+                .andExpect(status().isNoContent());
     }
 
     @Test
