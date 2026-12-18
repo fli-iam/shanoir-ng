@@ -42,6 +42,7 @@ import org.shanoir.uploader.model.rest.StudyCard;
 import org.shanoir.uploader.model.rest.Subject;
 import org.shanoir.uploader.model.rest.SubjectType;
 import org.shanoir.uploader.service.rest.ShanoirUploaderServiceClient;
+import org.shanoir.uploader.utils.SubjectNamePatterns;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -99,6 +100,7 @@ public class ImportStudyAndStudyCardCBItemListener implements ItemListener {
                 } else if (ShUpConfig.isModeSubjectNameManual()) {
                     updateExistingSubjects(study);
                     subject = (Subject) mainWindow.importDialog.existingSubjectsCB.getSelectedItem();
+                    updateSubjectNameToolTip(study);
                 }
                 updateImportDialogForSubject(subject, mainWindow.importDialog, mainWindow.resourceBundle);
                 examinationsOfSubject = updateExaminations(subject);
@@ -126,6 +128,17 @@ public class ImportStudyAndStudyCardCBItemListener implements ItemListener {
                 filterExistingExamsForSelectedStudy(study);
             }
         } // ignore otherwise
+    }
+
+    /**
+     * Shows the format of the common name required by the study's subject name pattern on the subject
+     * name field. The field is not prefilled: a name in it means that a new subject is created, instead
+     * of an existing one selected.
+     */
+    private void updateSubjectNameToolTip(Study study) {
+        List<String> examples = SubjectNamePatterns.examples(study, SubjectNamePatterns.centerIndexes(study.getStudyCenterList()));
+        mainWindow.importDialog.subjectTextField.setToolTipText(examples.isEmpty() ? null
+                : "Common name of a new subject, required by this study: e.g. " + String.join(", ", examples));
     }
 
     private Subject getSubject(final Long studyId, final String subjectIdentifier) {
