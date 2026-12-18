@@ -133,6 +133,17 @@ public interface SubjectService {
     Subject create(Subject subject, boolean withAMQP) throws ShanoirException;
 
     /**
+     * Save a subject.
+     *
+     * @param subject subject to create.
+     * @param checkNamePattern false to skip the study's subject name pattern check, for names
+     *                         not chosen by a user (imports building them from their data).
+     * @return created subject.
+     */
+    @PreAuthorize("hasRole('ADMIN') or (hasAnyRole('EXPERT', 'USER') and @studySecurityService.hasRightOnTrustedSubject(#subject, 'CAN_IMPORT'))")
+    Subject create(Subject subject, boolean withAMQP, boolean checkNamePattern) throws ShanoirException;
+
+    /**
      * Save a subject and auto-increment the common name on using the centerId.
      *
      * @param subject subject to create.
@@ -190,4 +201,14 @@ public interface SubjectService {
     boolean existsSubjectWithNameInStudy(String name, Long studyId);
 
     boolean isSubjectNameExistForStudy(Long studyId, String subjectName);
+    /**
+     * The center indexes that the connected user may put in the common name of a new subject of the
+     * study: the indexes of the study's centers he has rights on, all of them for admins and for the
+     * members without center restriction.
+     *
+     * @param study the study, with its centers
+     * @return the distinct center indexes, empty when the study's subject names don't use them
+     */
+    List<String> allowedCenterIndexes(Study study);
+
 }
