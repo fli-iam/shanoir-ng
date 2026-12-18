@@ -61,15 +61,15 @@ import org.shanoir.uploader.dicom.anonymize.Pseudonymizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.core.JsonGenerationException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectWriter;
-import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
+import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.json.JsonMapper;
+
 
 /**
  *
@@ -91,17 +91,13 @@ public final class Util {
     /** Time pattern for file system. */
     public static final String TIME_PATTERN_FILE_SYSTEM = "yyyy_MM_dd_HH_mm_ss_SSS";
 
-    public static ObjectMapper mapper = new ObjectMapper();
+    public static final ObjectMapper mapper = JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .disable(EnumFeature.READ_ENUMS_USING_TO_STRING)
+            .disable(EnumFeature.WRITE_ENUMS_USING_TO_STRING)
+            .build();
 
-    public static ObjectWriter objectWriter;
-
-    static {
-        mapper
-                .registerModule(new JavaTimeModule())
-                .registerModule(new Jdk8Module())
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        objectWriter = mapper.writer().withDefaultPrettyPrinter();
-    }
+    public static final ObjectWriter objectWriter = mapper.writer().withDefaultPrettyPrinter();
 
     /**
      * Convert an array into its string representation.
@@ -336,25 +332,13 @@ public final class Util {
         return null;
     }
 
-    /**
-     * Generic method for converting Json object (of type list) to a list of pojo.
-     *
-     * @param List<T>
-     */
     public static <T> List<T> getMappedList(CloseableHttpResponse response, Class<T> classname) {
-        StringBuffer result = new StringBuffer();
-        result = readStringBuffer(response);
+        StringBuffer result = readStringBuffer(response);
         if (result != null) {
-            mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
             try {
                 JavaType type = mapper.getTypeFactory().constructCollectionType(List.class, classname);
-                List<T> myObjects = mapper.readValue(result.toString(), type);
-                return myObjects;
-            } catch (JsonGenerationException e) {
-                LOG.error(e.getMessage(), e);
-            } catch (JsonMappingException e) {
-                LOG.error(e.getMessage(), e);
-            } catch (IOException e) {
+                return mapper.readValue(result.toString(), type);
+            } catch (JacksonException e) {
                 LOG.error(e.getMessage(), e);
             }
         }
@@ -362,19 +346,11 @@ public final class Util {
     }
 
     public static <T> T getMappedObject(CloseableHttpResponse response, Class<T> classname) {
-        StringBuffer result = new StringBuffer();
-        result = readStringBuffer(response);
+        StringBuffer result = readStringBuffer(response);
         if (result != null) {
-            mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
             try {
-                JavaType type = mapper.constructType(classname);
-                T myObjects = mapper.readValue(result.toString(), type);
-                return myObjects;
-            } catch (JsonGenerationException e) {
-                LOG.error(e.getMessage(), e);
-            } catch (JsonMappingException e) {
-                LOG.error(e.getMessage(), e);
-            } catch (IOException e) {
+                return mapper.readValue(result.toString(), classname);
+            } catch (JacksonException e) {
                 LOG.error(e.getMessage(), e);
             }
         }
@@ -384,11 +360,9 @@ public final class Util {
     public static <T> List<T> getMappedPageContent(CloseableHttpResponse response, Class<T> clazz) throws IOException {
         try {
             String responseBody = EntityUtils.toString(response.getEntity());
-            JsonNode root = mapper.readTree(responseBody);
-            JsonNode contentNode = root.get("content");
-            JavaType type = mapper.getTypeFactory()
-                    .constructCollectionType(List.class, clazz);
-            return mapper.readValue(contentNode.toString(), type);
+            JsonNode contentNode = mapper.readTree(responseBody).get("content");
+            JavaType type = mapper.getTypeFactory().constructCollectionType(List.class, clazz);
+            return mapper.treeToValue(contentNode, type);
         } catch (Exception e) {
             LOG.error(e.getMessage(), e);
         }
