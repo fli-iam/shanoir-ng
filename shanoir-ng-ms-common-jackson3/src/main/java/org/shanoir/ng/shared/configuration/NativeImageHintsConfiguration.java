@@ -14,6 +14,11 @@
 
 package org.shanoir.ng.shared.configuration;
 
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.util.Date;
+import java.util.List;
+
 import org.hibernate.tool.schema.internal.script.MultiLineSqlScriptExtractor;
 import org.hibernate.tool.schema.internal.script.SingleLineSqlScriptExtractor;
 import org.shanoir.ng.shared.email.EmailBase;
@@ -34,6 +39,7 @@ import org.springframework.amqp.support.converter.SimpleMessageConverter;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
+import org.springframework.aot.hint.TypeReference;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
@@ -59,6 +65,15 @@ public class NativeImageHintsConfiguration {
     public static class NativeImageHints implements RuntimeHintsRegistrar {
         @Override
         public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+            // Bare "name" entries: type is registered, no members
+            hints.reflection().registerType(TypeReference.of("org.shanoir.ng.shared.hateoas.Link"));
+            hints.reflection().registerType(TypeReference.of("org.shanoir.ng.shared.hateoas.Links"));
+
+            List.of(Date.class, Timestamp.class, Number.class, Integer.class,
+                    Boolean.class, BigDecimal.class)
+                    .forEach(type -> hints.reflection().registerType(type));
+
+            // Long also needs its fields (serialVersionUID)
             hints.resources().registerPattern("shanoir-shared.yml");
             hints.resources().registerPattern("data.sql");
             hints.resources().registerPattern("scripts/data.sql");
