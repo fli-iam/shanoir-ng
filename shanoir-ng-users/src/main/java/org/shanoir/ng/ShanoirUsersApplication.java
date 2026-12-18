@@ -17,7 +17,7 @@ package org.shanoir.ng;
 import org.shanoir.ng.shared.configuration.NativeImageHintsConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.context.annotation.ImportRuntimeHints;
+import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
@@ -27,7 +27,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  */
 @SpringBootApplication
 @EnableScheduling
-@ImportRuntimeHints(NativeImageHintsConfiguration.NativeImageHints.class)
+@Import(NativeImageHintsConfiguration.class)
 public class ShanoirUsersApplication {
 
     public static void main(String[] args) {
