@@ -32,7 +32,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
         <java.version>21</java.version>
         <spring.version>3.4.0</spring.version>
         <dcm4che.version>5.31.1</dcm4che.version>
-        <keycloak.version>26.0.12</keycloak.version>
+        <keycloak.version>26.0.13</keycloak.version>
         <checkstyle.header.file>${project.basedir}/../shanoir-ng-back/java-header</checkstyle.header.file>
         <checkstyle.config.file>${project.basedir}/../shanoir-ng-back/checkstyle.xml</checkstyle.config.file>
         <checkstyle.suppressions.file>${project.basedir}/../shanoir-ng-back/suppressions.xml</checkstyle.suppressions.file>
@@ -78,11 +78,6 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
 
         <!-- Spring -->
         <dependency>
-            <groupId>org.springframework.data</groupId>
-            <artifactId>spring-data-keyvalue</artifactId>
-            <version>${spring.version}</version>
-        </dependency>
-        <dependency>
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-joda</artifactId>
             <version>2.18.1</version>
@@ -116,7 +111,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
-            <version>3.20.0</version>
+            <version>3.22.0</version>
         </dependency>
 
         <!-- Keycloak -->
