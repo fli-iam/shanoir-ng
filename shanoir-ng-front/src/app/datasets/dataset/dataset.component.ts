@@ -126,7 +126,7 @@ export class DatasetComponent extends EntityComponent<Dataset> {
     }
 
     private isSpectro(dataset: Dataset): boolean {
-        if (dataset.type != 'MR') return false;
+        if (dataset.type != 'Mr') return false;
         else {
             const mrDataset = dataset as MrDataset;
             if (mrDataset.updatedMrMetadata && mrDataset.updatedMrMetadata.mrDatasetNature) {
@@ -204,11 +204,11 @@ export class DatasetComponent extends EntityComponent<Dataset> {
     }
 
     get mrDataset(): MrDataset | null {
-        return this.dataset.type === 'MR' ? this.dataset as MrDataset : null;
+        return this.dataset.type === 'Mr' ? this.dataset as MrDataset : null;
     }
 
     get eegDataset(): EegDataset | null {
-        return this.dataset.type === 'EEG' ? this.dataset as EegDataset : null;
+        return this.dataset.type === 'Eeg' ? this.dataset as EegDataset : null;
     }
 
     get bidsDataset(): BidsDataset | null {

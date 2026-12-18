@@ -13,6 +13,9 @@
  */
 import { Injectable, Injector } from '@angular/core';
 
+import {BidsDataset} from "@app/datasets/dataset/bids/dataset.bids.model";
+import { DatasetType } from "@app/datasets/shared/dataset-type.model";
+
 import { DiffusionGradient } from '../../dataset-acquisitions/modality/mr/mr-protocol.model';
 import { DatasetAcquisitionDTO, DatasetAcquisitionDTOService } from '../../dataset-acquisitions/shared/dataset-acquisition.dto';
 import { DatasetAcquisitionUtils } from '../../dataset-acquisitions/shared/dataset-acquisition.utils';
@@ -25,11 +28,11 @@ import { Channel, EegDataset, Event } from '../dataset/eeg/dataset.eeg.model';
 import { EchoTime, FlipAngle, InversionTime, MrDataset, MrDatasetNature, MrQualityProcedureType, RepetitionTime } from '../dataset/mr/dataset.mr.model';
 
 import { DatasetProcessing } from './dataset-processing.model';
-import { DatasetType } from './dataset-type.model';
 import { Dataset, DatasetMetadata } from './dataset.model';
 import { DatasetUtils } from './dataset.utils';
 import { DatasetProcessingInDTO, DatasetProcessingDTOService, DatasetProcessingOutDTO } from './dataset-processing.dto';
-import {BidsDataset} from "@app/datasets/dataset/bids/dataset.bids.model";
+
+import getType = DatasetType.getType;
 
 @Injectable()
 export class DatasetDTOService {
@@ -103,7 +106,7 @@ export class DatasetDTOService {
         entity.id = dto.id;
         entity.creationDate = dto.creationDate;
         entity.name = dto.name;
-        entity.type = dto.type;
+        entity.type = getType(dto.type);
         entity.source = dto.source;
         entity.copies = dto.copies;
         entity.originMetadata = dto.originMetadata;

@@ -17,14 +17,12 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import {BidsDataset} from "@app/datasets/dataset/bids/dataset.bids.model";
 
 import { Mode } from '../../../shared/components/entity/entity.component.abstract';
-import { TableComponent } from '../../../shared/components/table/table.component';
 import { ColumnDefinition } from '../../../shared/components/table/column.definition.type';
 
 @Component({
     selector: 'bids-dataset-details',
     templateUrl: 'dataset.bids.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [TableComponent]
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 
 export class BidsDatasetComponent {

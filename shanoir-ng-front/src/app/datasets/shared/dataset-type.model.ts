@@ -18,11 +18,11 @@ import { allOfEnum, capitalsAndUnderscoresToDisplayable } from "../../utils/app.
 
 export enum DatasetType {
   Calibration = 'Calibration',
-  Ct = 'Ct',
-  Eeg = 'EEG',
+  Ct = 'CT',
+  Eeg = 'Eeg',
   Meg = 'Meg',
   Mesh = 'Mesh',
-  Mr = 'MR',
+  Mr = 'Mr',
   Generic = 'Generic',
   ParameterQuantification = 'ParameterQuantification',
   Pet = 'Pet',
@@ -47,4 +47,10 @@ export enum DatasetType {
   }
 
   export const options: Option<DatasetType>[] = all().map(prop => new Option<DatasetType>(prop, getLabel(prop)));
+
+    export function getType(type: string): DatasetType | undefined {
+        return Object.values(DatasetType).find(
+            value => String(value).toLowerCase() === type.toLowerCase()
+        ) as DatasetType | undefined;
+    }
 }
