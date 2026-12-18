@@ -15,6 +15,7 @@
 package org.shanoir.ng.dataset.modality;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.Transient;
 
 
 import org.shanoir.ng.dataset.model.Dataset;
@@ -30,6 +31,10 @@ public class BidsDataset extends Dataset {
 
     /** BIDS data type. */
     private String bidsDataType;
+
+    /** Name of the stored file (the first one if several), filled on demand by DatasetService.populateBidsFileNames. */
+    @Transient
+    private String fileName;
 
     public BidsDataset() {
     }
@@ -50,6 +55,14 @@ public class BidsDataset extends Dataset {
 
     public void setBidsDataType(String bidsDataType) {
         this.bidsDataType = bidsDataType;
+    }
+
+    public String getFileName() {
+        return fileName;
+    }
+
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
     }
 
 }

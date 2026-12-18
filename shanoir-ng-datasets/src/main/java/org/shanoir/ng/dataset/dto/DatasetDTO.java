@@ -64,6 +64,12 @@ public class DatasetDTO {
 
     private DatasetAcquisitionDTO datasetAcquisition;
 
+    /** BIDS folder the dataset was imported from (anat, eeg, ieeg...), only set for BIDS datasets. */
+    private String bidsDataType;
+
+    /** Name of the stored file (as in the download), only set for BIDS datasets. */
+    private String fileName;
+
     /**
      * @return the creationDate
      */
@@ -239,5 +245,21 @@ public class DatasetDTO {
 
     public void setDatasetAcquisition(DatasetAcquisitionDTO datasetAcquisition) {
         this.datasetAcquisition = datasetAcquisition;
+    }
+
+    public String getBidsDataType() {
+        return bidsDataType;
+    }
+
+    public void setBidsDataType(String bidsDataType) {
+        this.bidsDataType = bidsDataType;
+    }
+
+    public String getFileName() {
+        return fileName;
+    }
+
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
     }
 }

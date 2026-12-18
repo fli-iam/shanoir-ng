@@ -39,6 +39,8 @@ export abstract class Dataset extends Entity {
     @Field() updatedMetadata : DatasetMetadata = new DatasetMetadata();
     @Field() processings: DatasetProcessing[] = [];
     @Field() inPacs: boolean;
+    @Field() bidsDataType: string; // BIDS datasets only: folder the dataset was imported from (anat, eeg...)
+    @Field() fileName: string; // BIDS datasets only: name of the stored file
     @Field() tags: Tag[];
     @Field() copies: number[];
     @Field() source: number;
