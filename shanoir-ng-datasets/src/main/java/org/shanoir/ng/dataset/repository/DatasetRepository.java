@@ -509,12 +509,12 @@ public interface DatasetRepository extends PagingAndSortingRepository<Dataset, L
 
     @Transactional(readOnly = true)
     default MrDataset findByIdWithMrData(Long id) {
-        MrDataset MrDataset = (MrDataset) findById(id).orElse(null);
+        MrDataset mrDataset = (MrDataset) findById(id).orElse(null);
 
-        Hibernate.initialize(MrDataset.getEchoTime());
-        Hibernate.initialize(MrDataset.getFlipAngle());
-        Hibernate.initialize(MrDataset.getInversionTime());
-        Hibernate.initialize(MrDataset.getRepetitionTime());
-        return MrDataset;
+        Hibernate.initialize(mrDataset.getEchoTime());
+        Hibernate.initialize(mrDataset.getFlipAngle());
+        Hibernate.initialize(mrDataset.getInversionTime());
+        Hibernate.initialize(mrDataset.getRepetitionTime());
+        return mrDataset;
     }
 }
