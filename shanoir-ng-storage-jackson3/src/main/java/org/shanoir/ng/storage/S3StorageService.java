@@ -122,7 +122,7 @@ public class S3StorageService implements StorageService {
         } catch (S3Exception e) {
             if (e.statusCode() != 404) {
                 if (e.statusCode() == 403) {
-                    LOG.error("Bucket '{}' ({}) exists but access is denied.", label, bucketName, e);
+                    LOG.error("Bucket '{}' ({}) does not exist, or exists but access is denied.", label, bucketName, e);
                 } else {
                     LOG.error("Failed to check bucket '{}' ({}): HTTP {} - {}", label, bucketName, e.statusCode(), e.getMessage(), e);
                 }

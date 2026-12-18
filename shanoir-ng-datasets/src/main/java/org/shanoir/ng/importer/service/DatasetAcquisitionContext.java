@@ -14,8 +14,11 @@
 
 package org.shanoir.ng.importer.service;
 
+import java.util.Set;
+
 import org.dcm4che3.data.Attributes;
 import org.dcm4che3.data.Tag;
+import org.dcm4che3.data.UID;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.download.AcquisitionAttributes;
@@ -40,6 +43,13 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class DatasetAcquisitionContext implements DatasetAcquisitionStrategy {
+
+    private static final Set<String> SECONDARY_CAPTURE_SOP_CLASS_UIDS = Set.of(
+            UID.SecondaryCaptureImageStorage,
+            UID.MultiFrameSingleBitSecondaryCaptureImageStorage,
+            UID.MultiFrameGrayscaleByteSecondaryCaptureImageStorage,
+            UID.MultiFrameGrayscaleWordSecondaryCaptureImageStorage,
+            UID.MultiFrameTrueColorSecondaryCaptureImageStorage);
 
     @Autowired
     private MrDatasetAcquisitionStrategy mrDatasetAcquisitionStrategy;
@@ -82,7 +92,12 @@ public class DatasetAcquisitionContext implements DatasetAcquisitionStrategy {
     private DatasetAcquisitionStrategy selectModalityStrategy(Serie serie, Attributes attributes) {
         DatasetAcquisitionStrategy datasetAcquisitionStrategy;
         String modality = serie.getModality();
-        if ("MR".equals(modality)) {
+        if (isSecondaryCapture(serie, attributes)) {
+            // Screenshots (e.g. PET dose reports or statistics) carry the modality of the
+            // examination, but have no acquisition geometry: a modality specific protocol
+            // (e.g. PetProtocol, with mandatory voxel sizes) cannot be created for them.
+            datasetAcquisitionStrategy = genericDatasetAcquisitionStrategy;
+        } else if ("MR".equals(modality)) {
             datasetAcquisitionStrategy = mrDatasetAcquisitionStrategy;
         } else if ("CT".equals(modality)) {
             datasetAcquisitionStrategy = ctDatasetAcquisitionStrategy;
@@ -100,6 +115,18 @@ public class DatasetAcquisitionContext implements DatasetAcquisitionStrategy {
         String seriesInstanceUID = attributes.getString(Tag.SeriesInstanceUID);
         serie.setSeriesInstanceUID(seriesInstanceUID);
         return datasetAcquisitionStrategy;
+    }
+
+    /**
+     * Secondary capture SOP classes, whatever the modality of the serie.
+     * The SOP class of the DICOM file is used first, the one of the serie otherwise.
+     */
+    static boolean isSecondaryCapture(Serie serie, Attributes attributes) {
+        String sopClassUID = attributes != null ? attributes.getString(Tag.SOPClassUID) : null;
+        if (sopClassUID == null && serie != null) {
+            sopClassUID = serie.getSopClassUID();
+        }
+        return sopClassUID != null && SECONDARY_CAPTURE_SOP_CLASS_UIDS.contains(sopClassUID);
     }
 
 }

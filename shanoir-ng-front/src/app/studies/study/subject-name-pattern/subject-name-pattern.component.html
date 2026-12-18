@@ -1,0 +1,164 @@
+<!--
+Shanoir NG - Import, manage and share neuroimaging data
+Copyright (C) 2009-2019 Inria - https://www.inria.fr/
+Contact us on https://project.inria.fr/shanoir/
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
+-->
+<fieldset class="pattern-fieldset">
+    <legend>Subject Name Pattern</legend>
+    <div class="pattern-field pattern-toggle">
+        Use subject common name pattern :
+        <span class="pattern-use-checkbox">
+            @if (mode == 'view') {
+                @if (enabled) {
+                    <span class="bool-true"><i class="fas fa-check"></i></span>
+                } @else {
+                    <span class="bool-false"><i class="fas fa-times"></i></span>
+                }
+            } @else {
+                <checkbox [ngModel]="enabled" [ngModelOptions]="{standalone: true}" (ngModelChange)="onEnabledChange($event)"></checkbox>
+            }
+        </span>
+    </div>
+    @if (mode != 'view' && serverErrors?.length) {
+        <div class="server-errors">
+            @for (error of serverErrors; track $index) {
+                <label class="form-validation-alert">{{ error }}</label>
+            }
+        </div>
+    }
+    @if (enabled) {
+        <br>
+        <div class="pattern-field pattern-toggle">
+            Use center index / prefix :
+            <span class="pattern-use-checkbox">
+                @if (mode == 'view') {
+                    @if (config.useCenterPrefix) {
+                        <span class="bool-true"><i class="fas fa-check"></i></span>
+                    } @else {
+                        <span class="bool-false"><i class="fas fa-times"></i></span>
+                    }
+                } @else {
+                    <checkbox [(ngModel)]="config.useCenterPrefix" [ngModelOptions]="{standalone: true}" (ngModelChange)="onChange()"></checkbox>
+                }
+            </span>
+            @if (mode != 'view' && centerIndexMissing) {
+                <label class="form-validation-alert center-index-alert">
+                    At least one center must have an index: set it in the Centers tab.
+                </label>
+            }
+        </div>
+        <div class="info-frame pattern-info">
+            <i class="fas fa-info-circle"></i>
+            A subject's common name may or may not include an index specific to its acquisition center.
+            <br>
+            Go to the <b><a [routerLink]="'.'" [fragment]="'centers'" replaceUrl="true">Centers</a></b> tab to set an index for each acquisition center.
+            <br>
+            The preview below may contain one of the existing center prefix as example.
+        </div>
+        <br>
+        <div class="pattern-builder">
+            <div class="pattern-field">
+                Subject name prefix :
+                <select
+                    name="namePrefix"
+                    [disabled]="mode == 'view'"
+                    [ngModel]="config.prefixType" [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="onPrefixTypeChange($event)">
+                    <option value="STUDY_NAME">Study name</option>
+                    <option value="CUSTOM">Custom name(s)</option>
+                </select>
+                <br>
+                @if (config.prefixType == 'CUSTOM') {
+                    <span class="multi-value">
+                        @for (prefix of config.customPrefixes; track $index; let i = $index; let first = $first; let last = $last) {
+                            <span class="one-value-row" [class.with-alert]="first && customPrefixesMissing">
+                                <span class="one-value">
+                                    <input
+                                        type="text"
+                                        placeholder="Enter prefix"
+                                        [disabled]="mode == 'view'"
+                                        [(ngModel)]="config.customPrefixes[i]" [ngModelOptions]="{standalone: true}"
+                                        (ngModelChange)="onChange()" />
+                                    @if (mode != 'view' && config.customPrefixes.length > 1) {
+                                        <span class="delete-value" (click)="removeCustomPrefix(i)"><i class="far fa-times-circle"></i></span>
+                                    }
+                                </span>
+                                @if (!last) {
+                                    <span class="pattern-separator-label">or</span>
+                                }
+                                @if (first && customPrefixesMissing) {
+                                    <label class="form-validation-alert prefix-alert">At least one custom prefix is required</label>
+                                }
+                            </span>
+                        }
+                        @if (mode != 'view' && config.customPrefixes[config.customPrefixes.length - 1]?.length > 0) {
+                            <span class="add-cond-value" (click)="addCustomPrefix()">
+                                <i class="fa-solid fa-circle-plus"></i>
+                                Add a possible prefix
+                            </span>
+                        }
+                    </span>
+                }
+            </div>
+
+            <span class="pattern-separator-label">+</span>
+
+            <div class="pattern-field">
+                Separator :
+                <select
+                    name="separator"
+                    [disabled]="mode == 'view'"
+                    [(ngModel)]="config.separator" [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="onChange()">
+                    <option value="-">-</option>
+                    <option value="_">_</option>
+                    <option value=".">.</option>
+                </select>
+            </div>
+
+            <span class="pattern-separator-label">+</span>
+
+            <div class="pattern-field">
+                Subject name identifier length (number of characters) :
+                <select
+                    name="idLength"
+                    [disabled]="mode == 'view'"
+                    [(ngModel)]="config.idLength" [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="onChange()">
+                    @for (length of idLengths; track length) {
+                        <option [ngValue]="length">{{ length }}</option>
+                    }
+                </select>
+            </div>
+
+            <span class="pattern-separator-label">+</span>
+
+            <div class="pattern-field">
+                Subject name identifier type :
+                <select
+                    name="idType"
+                    [disabled]="mode == 'view'"
+                    [(ngModel)]="config.idType" [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="onChange()">
+                    <option value="ALPHANUMERIC">String value</option>
+                    <option value="NUMERIC">Numeric value</option>
+                </select>
+            </div>
+        </div>
+
+        <br>
+
+        <div class="pattern-preview">
+            <span class="pattern-preview-label">Preview :</span>
+            <code class="pattern-preview-value">{{ preview }}</code>
+        </div>
+    }
+</fieldset>
