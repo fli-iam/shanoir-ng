@@ -188,12 +188,6 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                 }
             </span>
         </li>
-        <li>
-            <label i18n="Dataset detail|Dataset type@@datasetDetailType">Modality type</label>
-            <span class="right-col">
-                {{ dataset.type }}
-            </span>
-        </li>
         @if (mode == 'view' && dataset.copies?.length > 0 && hasAdministrateRight) {
             <li>
                 <label>This dataset has been copied :</label>

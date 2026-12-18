@@ -21,6 +21,8 @@ import org.hibernate.Hibernate;
 import org.shanoir.ng.dataset.dto.DatasetForRightsProjection;
 import org.shanoir.ng.dataset.dto.DatasetLight;
 import org.shanoir.ng.dataset.dto.DatasetStudyCenter;
+import org.shanoir.ng.dataset.modality.EegDataset;
+import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.model.DatasetRightsDTO;
 import org.shanoir.ng.dataset.model.OverallStatistics;
@@ -231,6 +233,20 @@ public interface DatasetRepository extends PagingAndSortingRepository<Dataset, L
 
     @Query("SELECT DISTINCT de.dataset.id FROM DatasetExpression de WHERE de.dataset.id IN :ids")
     Set<Long> findDatasetIdsHavingExpressions(@Param("ids") List<Long> ids);
+
+    /**
+     * @return pairs of (dataset id, file path) for the files of the given datasets
+     */
+    @Query("SELECT df.datasetExpression.dataset.id, df.path FROM DatasetFile df "
+            + "WHERE df.datasetExpression.dataset.id IN :ids ORDER BY df.id")
+    List<Object[]> findDatasetIdsAndFilePaths(@Param("ids") List<Long> ids);
+
+    /**
+     * @return pairs of (dataset id, file path) for the files of the given dataset
+     */
+    @Query("SELECT df.path FROM DatasetFile df "
+            + "WHERE df.datasetExpression.dataset.id = :id ORDER BY df.id LIMIT 1")
+    String findDatasetIdAndFilePath(@Param("id")Long id);
 
     @Query("SELECT dataset FROM Dataset dataset "
             + "WHERE dataset.datasetProcessing.id in :idList")
@@ -479,4 +495,26 @@ public interface DatasetRepository extends PagingAndSortingRepository<Dataset, L
         return datasets;
     }
 
+    @Transactional(readOnly = true)
+    default EegDataset findByIdWithEegData(Long id) {
+        EegDataset eegDataset = (EegDataset) findById(id).orElse(null);
+        if (eegDataset == null) {
+            return null;
+        }
+
+        Hibernate.initialize(eegDataset.getChannels());
+        Hibernate.initialize(eegDataset.getChannels());
+        return eegDataset;
+    }
+
+    @Transactional(readOnly = true)
+    default MrDataset findByIdWithMrData(Long id) {
+        MrDataset mrDataset = (MrDataset) findById(id).orElse(null);
+
+        Hibernate.initialize(mrDataset.getEchoTime());
+        Hibernate.initialize(mrDataset.getFlipAngle());
+        Hibernate.initialize(mrDataset.getInversionTime());
+        Hibernate.initialize(mrDataset.getRepetitionTime());
+        return mrDataset;
+    }
 }

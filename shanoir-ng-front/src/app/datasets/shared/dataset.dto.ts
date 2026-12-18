@@ -13,6 +13,9 @@
  */
 import { Injectable, Injector } from '@angular/core';
 
+import {BidsDataset} from "@app/datasets/dataset/bids/dataset.bids.model";
+import { DatasetType } from "@app/datasets/shared/dataset-type.model";
+
 import { DiffusionGradient } from '../../dataset-acquisitions/modality/mr/mr-protocol.model';
 import { DatasetAcquisitionDTO, DatasetAcquisitionDTOService } from '../../dataset-acquisitions/shared/dataset-acquisition.dto';
 import { DatasetAcquisitionUtils } from '../../dataset-acquisitions/shared/dataset-acquisition.utils';
@@ -25,10 +28,11 @@ import { Channel, EegDataset, Event } from '../dataset/eeg/dataset.eeg.model';
 import { EchoTime, FlipAngle, InversionTime, MrDataset, MrDatasetNature, MrQualityProcedureType, RepetitionTime } from '../dataset/mr/dataset.mr.model';
 
 import { DatasetProcessing } from './dataset-processing.model';
-import { DatasetType } from './dataset-type.model';
 import { Dataset, DatasetMetadata } from './dataset.model';
 import { DatasetUtils } from './dataset.utils';
 import { DatasetProcessingInDTO, DatasetProcessingDTOService, DatasetProcessingOutDTO } from './dataset-processing.dto';
+
+import getType = DatasetType.getType;
 
 @Injectable()
 export class DatasetDTOService {
@@ -102,7 +106,7 @@ export class DatasetDTOService {
         entity.id = dto.id;
         entity.creationDate = dto.creationDate;
         entity.name = dto.name;
-        entity.type = dto.type;
+        entity.type = getType(dto.type);
         entity.source = dto.source;
         entity.copies = dto.copies;
         entity.originMetadata = dto.originMetadata;
@@ -134,6 +138,9 @@ export class DatasetDTOService {
         }
         if (entity.type == 'Eeg') {
             this.mapSyncFieldsEeg(dto as EegDatasetDTO, entity as EegDataset);
+        }
+        if (entity.type == 'BIDS') {
+            this.mapSyncFieldsBids(dto as BidsDatasetDTO, entity as BidsDataset);
         }
         if(dto.processings) {
             for(const p of dto.processings) {
@@ -175,6 +182,12 @@ export class DatasetDTOService {
         entity.channels = dto.channels;
         entity.events = dto.events;
         entity.coordinatesSystem = dto.coordinatesSystem;
+        return entity
+    }
+
+    static mapSyncFieldsBids(dto: BidsDatasetDTO, entity: BidsDataset): BidsDataset {
+        entity.fileName = dto.fileName;
+        entity.bidsDataType = dto.bidsDataType;
         return entity
     }
 }
@@ -246,6 +259,11 @@ export class EegDatasetDTO extends DatasetDTO {
     events: Event[];
     coordinatesSystem: string;
     selected: boolean;
+}
+
+export class BidsDatasetDTO extends DatasetDTO {
+    bidsDataType: string;
+    fileName: string;
 }
 
 export class MrDatasetMetadataDTO {

@@ -34,6 +34,7 @@ import org.mockito.Mockito;
 import org.shanoir.ng.bids.service.BIDSServiceImpl;
 import org.shanoir.ng.dataset.controler.DatasetApiController;
 import org.shanoir.ng.dataset.dto.mapper.DatasetMapper;
+import org.shanoir.ng.dataset.modality.BidsDatasetMapper;
 import org.shanoir.ng.dataset.modality.EegDatasetMapper;
 import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.modality.MrDatasetMapper;
@@ -44,6 +45,7 @@ import org.shanoir.ng.dataset.security.DatasetSecurityService;
 import org.shanoir.ng.dataset.service.CreateDatasetStatisticsService;
 import org.shanoir.ng.dataset.service.DatasetDownloaderServiceImpl;
 import org.shanoir.ng.dataset.service.DatasetService;
+import org.shanoir.ng.dataset.service.ExtendedDatasetService;
 import org.shanoir.ng.datasetacquisition.dto.mapper.ExaminationDatasetAcquisitionMapper;
 import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.mr.MrDatasetAcquisition;
@@ -109,6 +111,9 @@ public class StudyTagApiControllerTest {
     private DatasetService datasetServiceMock;
 
     @MockitoBean
+    private ExtendedDatasetService extendedDatasetService;
+
+    @MockitoBean
     private CreateDatasetStatisticsService createDatasetStatisticsService;
 
     @MockitoBean
@@ -125,6 +130,9 @@ public class StudyTagApiControllerTest {
 
     @MockitoBean
     private MrDatasetMapper mrDatasetMapperMock;
+
+    @MockitoBean
+    private BidsDatasetMapper bidsDatasetMapper;
 
     @MockitoBean
     private ExaminationService examinationService;

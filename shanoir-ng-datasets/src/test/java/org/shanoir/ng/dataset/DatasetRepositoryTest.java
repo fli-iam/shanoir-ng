@@ -15,10 +15,13 @@
 package org.shanoir.ng.dataset;
 
 import org.junit.jupiter.api.Test;
+import org.shanoir.ng.dataset.modality.BidsDataset;
 import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.modality.MrQualityProcedureType;
 import org.shanoir.ng.dataset.modality.PetDataset;
 import org.shanoir.ng.dataset.model.Dataset;
+import org.shanoir.ng.dataset.model.DatasetExpression;
+import org.shanoir.ng.datasetfile.DatasetFile;
 import org.shanoir.ng.dataset.repository.DatasetRepository;
 import org.shanoir.ng.shared.exception.ShanoirException;
 import org.shanoir.ng.utils.ModelsUtil;
@@ -28,6 +31,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -137,4 +141,36 @@ public class DatasetRepositoryTest {
         assertNotNull(repository.findAll().iterator().next().getDatasetAcquisition());
     }
 
+
+    @Test
+    public void findDatasetIdsAndFilePathsTest() {
+        BidsDataset eeg = repository.save(createBidsDataset("eeg", "file:///study-1/sub-4/ses-7/eeg/sub-4_ses-7_electrodes.tsv"));
+        BidsDataset ieeg = repository.save(createBidsDataset("ieeg", "file:///study-1/sub-4/ses-7/ieeg/sub-4_ses-7_electrodes.tsv"));
+
+        List<Object[]> rows = repository.findDatasetIdsAndFilePaths(List.of(eeg.getId()));
+
+        assertEquals(1, rows.size());
+        assertEquals(eeg.getId(), rows.get(0)[0]);
+        assertEquals("file:///study-1/sub-4/ses-7/eeg/sub-4_ses-7_electrodes.tsv", rows.get(0)[1]);
+        assertNotEquals(eeg.getId(), ieeg.getId());
+
+        String path = repository.findDatasetIdAndFilePath(eeg.getId());
+
+        assertEquals("file:///study-1/sub-4/ses-7/eeg/sub-4_ses-7_electrodes.tsv", path);
+    }
+
+    private BidsDataset createBidsDataset(String bidsDataType, String path) {
+        BidsDataset dataset = new BidsDataset();
+        dataset.setOriginMetadata(ModelsUtil.createMrDataset().getOriginMetadata());
+        dataset.setDatasetAcquisition(ModelsUtil.createMrDataset().getDatasetAcquisition());
+        dataset.setBidsDataType(bidsDataType);
+        DatasetExpression expression = new DatasetExpression();
+        expression.setDataset(dataset);
+        DatasetFile file = new DatasetFile();
+        file.setDatasetExpression(expression);
+        file.setPath(path);
+        expression.setDatasetFiles(new ArrayList<>(List.of(file)));
+        dataset.setDatasetExpressions(new ArrayList<>(List.of(expression)));
+        return dataset;
+    }
 }
