@@ -21,6 +21,7 @@ import org.hibernate.Hibernate;
 import org.shanoir.ng.dataset.dto.DatasetForRightsProjection;
 import org.shanoir.ng.dataset.dto.DatasetLight;
 import org.shanoir.ng.dataset.dto.DatasetStudyCenter;
+import org.shanoir.ng.dataset.modality.EegDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.model.DatasetRightsDTO;
 import org.shanoir.ng.dataset.model.OverallStatistics;
@@ -411,6 +412,11 @@ public interface DatasetRepository extends PagingAndSortingRepository<Dataset, L
     @Query(value = "SELECT d.id FROM Dataset d")
     List<Long> findAllIds(Sort sort);
 
+    @Query("SELECT d FROM EegDataset d "
+    + "LEFT JOIN FETCH d.events "
+    + "WHERE d.id = :id")
+    EegDataset findByIdWithEegEventsData(Long id);
+
     default Page<Dataset> findAllWithProcessingAncestorsAndExamination(Pageable pageable) {
         Page<Long> idPage = findAllIds(pageable);
         List<Dataset> datasetList = findByIdsWithProcessingAncestorsAndExamination(idPage.getContent());
@@ -493,4 +499,10 @@ public interface DatasetRepository extends PagingAndSortingRepository<Dataset, L
         return datasets;
     }
 
+    @Transactional(readOnly = true)
+    default EegDataset findByIdWithEegData(Long id) {
+        EegDataset eegDataset = findByIdWithEegEventsData(id);
+        Hibernate.initialize(eegDataset.getChannels());
+        return eegDataset;
+    }
 }

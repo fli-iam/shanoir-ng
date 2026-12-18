@@ -39,7 +39,9 @@ public class ExtendedDatasetServiceImpl implements ExtendedDatasetService {
     }
 
     public void loadEegFields(EegDataset eegDataset) {
-
+        EegDataset eeg = repository.findByIdWithEegData(eegDataset.getId());
+        eegDataset.setChannels(eeg.getChannels());
+        eegDataset.setEvents(eeg.getEvents());
     }
 
     public void loadBidsFields(BidsDataset bidsDataset) {
