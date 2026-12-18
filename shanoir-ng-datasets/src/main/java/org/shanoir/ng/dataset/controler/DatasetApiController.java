@@ -235,7 +235,7 @@ public class DatasetApiController implements DatasetApi {
         switch (dataset) {
             case MrDataset mrDataset -> {
                 extendedDatasetService.loadMrFields(mrDataset);
-                return new ResponseEntity<>(mrDatasetMapper.mrDatasetToMrDatasetDTOWithProcessingAncestorsAndExamination(mrDataset), HttpStatus.OK);
+                return new ResponseEntity<>(mrDatasetMapper.mrDatasetToMrDatasetDTOWithProcessingAncestorsAndExaminationAndMrData(mrDataset), HttpStatus.OK);
             }
             case EegDataset eegDataset -> {
                 extendedDatasetService.loadEegFields(eegDataset);

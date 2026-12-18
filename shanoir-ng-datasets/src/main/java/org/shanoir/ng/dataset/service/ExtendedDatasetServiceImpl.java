@@ -35,7 +35,11 @@ public class ExtendedDatasetServiceImpl implements ExtendedDatasetService {
     private DatasetRepository repository;
 
     public void loadMrFields(MrDataset mrDataset) {
-
+        MrDataset mr = repository.findByIdWithMrData(mrDataset.getId());
+        mrDataset.setEchoTime(mr.getEchoTime());
+        mrDataset.setFlipAngle(mr.getFlipAngle());
+        mrDataset.setInversionTime(mr.getInversionTime());
+        mrDataset.setRepetitionTime(mr.getRepetitionTime());
     }
 
     public void loadEegFields(EegDataset eegDataset) {
