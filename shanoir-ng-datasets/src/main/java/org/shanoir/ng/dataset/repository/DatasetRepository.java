@@ -239,6 +239,13 @@ public interface DatasetRepository extends PagingAndSortingRepository<Dataset, L
             + "WHERE df.datasetExpression.dataset.id IN :ids ORDER BY df.id")
     List<Object[]> findDatasetIdsAndFilePaths(@Param("ids") List<Long> ids);
 
+    /**
+     * @return pairs of (dataset id, file path) for the files of the given dataset
+     */
+    @Query("SELECT df.path FROM DatasetFile df "
+            + "WHERE df.datasetExpression.dataset.id = :id ORDER BY df.id LIMIT 1")
+    String findDatasetIdAndFilePath(@Param("id")Long id);
+
     @Query("SELECT dataset FROM Dataset dataset "
             + "WHERE dataset.datasetProcessing.id in :idList")
     List<Dataset> findByProcessingIdIn(@Param("idList") List<Long> idList);

@@ -16,7 +16,6 @@ package org.shanoir.ng.dataset.dto.mapper;
 
 import org.mapstruct.*;
 import org.shanoir.ng.dataset.dto.DatasetDTO;
-import org.shanoir.ng.dataset.modality.BidsDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.shared.core.model.IdName;
 import org.shanoir.ng.shared.paging.PageImpl;
@@ -158,16 +157,4 @@ public interface DatasetMapper {
      */
     @IterableMapping(qualifiedByName = "idRelations")
     PageImpl<DatasetDTO> datasetPageToDatasetIdRelationsDTOPage(Page<Dataset> page);
-
-    /**
-     * BIDS fields only exist on BidsDataset (fileName only when populated), so they are copied after the
-     * generic Dataset -> DatasetDTO mapping.
-     */
-    @AfterMapping
-    default void mapBidsFields(Dataset dataset, @MappingTarget DatasetDTO dto) {
-        if (dataset instanceof BidsDataset bidsDataset) {
-            dto.setBidsDataType(bidsDataset.getBidsDataType());
-            dto.setFileName(bidsDataset.getFileName());
-        }
-    }
 }

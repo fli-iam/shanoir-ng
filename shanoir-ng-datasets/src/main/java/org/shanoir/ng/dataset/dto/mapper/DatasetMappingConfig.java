@@ -35,8 +35,6 @@ public interface DatasetMappingConfig {
     @Mapping(target = "tags", expression = "java(null)")
     @Mapping(target = "source", expression = "java(null)")
     @Mapping(target = "copies", expression = "java(null)")
-    @Mapping(target = "bidsDataType", ignore = true)
-    @Mapping(target = "fileName", ignore = true)
     @Mapping(target = "originMetadata", source = "originMetadata", qualifiedByName = "standard")
     @Mapping(target = "updatedMetadata", source = "updatedMetadata", qualifiedByName = "standard")
     DatasetDTO datasetToDatasetDTOWithMetadataPrototype(Dataset dataset);
@@ -46,8 +44,6 @@ public interface DatasetMappingConfig {
     @Mapping(target = "tags", expression = "java(null)")
     @Mapping(target = "source", expression = "java(null)")
     @Mapping(target = "copies", expression = "java(null)")
-    @Mapping(target = "bidsDataType", ignore = true)
-    @Mapping(target = "fileName", ignore = true)
     @Mapping(target = "originMetadata", source = "originMetadata", qualifiedByName = "standard")
     @Mapping(target = "updatedMetadata", source = "updatedMetadata", qualifiedByName = "standard")
     DatasetDTO datasetToDatasetDTOWithProcessingAncestorsAndExaminationPrototype(Dataset dataset);
@@ -57,8 +53,6 @@ public interface DatasetMappingConfig {
     @Mapping(target = "tags", expression = "java(null)")
     @Mapping(target = "source", expression = "java(null)")
     @Mapping(target = "copies", expression = "java(null)")
-    @Mapping(target = "bidsDataType", ignore = true)
-    @Mapping(target = "fileName", ignore = true)
     @Mapping(target = "originMetadata", source = "originMetadata", qualifiedByName = "standard")
     @Mapping(target = "updatedMetadata", source = "updatedMetadata", qualifiedByName = "standard")
     @Mapping(target = "centerId", expression = "java(null)")
@@ -69,8 +63,6 @@ public interface DatasetMappingConfig {
     @Mapping(target = "tags", expression = "java(null)")
     @Mapping(target = "source", expression = "java(null)")
     @Mapping(target = "copies", expression = "java(null)")
-    @Mapping(target = "bidsDataType", ignore = true)
-    @Mapping(target = "fileName", ignore = true)
     @Mapping(target = "originMetadata", source = "originMetadata", qualifiedByName = "standard")
     @Mapping(target = "updatedMetadata", source = "updatedMetadata", qualifiedByName = "standard")
     DatasetDTO datasetToDatasetDTOWithIdRelationsPrototype(Dataset dataset);

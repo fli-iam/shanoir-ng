@@ -153,6 +153,10 @@ public class DatasetRepositoryTest {
         assertEquals(eeg.getId(), rows.get(0)[0]);
         assertEquals("file:///study-1/sub-4/ses-7/eeg/sub-4_ses-7_electrodes.tsv", rows.get(0)[1]);
         assertNotEquals(eeg.getId(), ieeg.getId());
+
+        String path = repository.findDatasetIdAndFilePath(eeg.getId());
+
+        assertEquals("file:///study-1/sub-4/ses-7/eeg/sub-4_ses-7_electrodes.tsv", path);
     }
 
     private BidsDataset createBidsDataset(String bidsDataType, String path) {

@@ -29,6 +29,7 @@ import { DatasetType } from './dataset-type.model';
 import { Dataset, DatasetMetadata } from './dataset.model';
 import { DatasetUtils } from './dataset.utils';
 import { DatasetProcessingInDTO, DatasetProcessingDTOService, DatasetProcessingOutDTO } from './dataset-processing.dto';
+import {BidsDataset} from "@app/datasets/dataset/bids/dataset.bids.model";
 
 @Injectable()
 export class DatasetDTOService {
@@ -108,8 +109,6 @@ export class DatasetDTOService {
         entity.originMetadata = dto.originMetadata;
         entity.updatedMetadata = dto.updatedMetadata;
         entity.inPacs = dto.inPacs;
-        entity.bidsDataType = dto.bidsDataType;
-        entity.fileName = dto.fileName;
         if (dto.studyId) {
             entity.study = new Study();
             entity.study.id = dto.studyId;
@@ -136,6 +135,9 @@ export class DatasetDTOService {
         }
         if (entity.type == 'Eeg') {
             this.mapSyncFieldsEeg(dto as EegDatasetDTO, entity as EegDataset);
+        }
+        if (entity.type == 'BIDS') {
+            this.mapSyncFieldsBids(dto as BidsDatasetDTO, entity as BidsDataset);
         }
         if(dto.processings) {
             for(const p of dto.processings) {
@@ -179,6 +181,12 @@ export class DatasetDTOService {
         entity.coordinatesSystem = dto.coordinatesSystem;
         return entity
     }
+
+    static mapSyncFieldsBids(dto: BidsDatasetDTO, entity: BidsDataset): BidsDataset {
+        entity.fileName = dto.fileName;
+        entity.bidsDataType = dto.bidsDataType;
+        return entity
+    }
 }
 
 export class DatasetDTO {
@@ -200,8 +208,6 @@ export class DatasetDTO {
     datasetParent: number;
     datasetAcquisition: DatasetAcquisitionDTO;
     inPacs: boolean;
-    bidsDataType: string;
-    fileName: string;
     tags: Tag[];
     copies: number[];
     source: number;
@@ -250,6 +256,11 @@ export class EegDatasetDTO extends DatasetDTO {
     events: Event[];
     coordinatesSystem: string;
     selected: boolean;
+}
+
+export class BidsDatasetDTO extends DatasetDTO {
+    bidsDataType: string;
+    fileName: string;
 }
 
 export class MrDatasetMetadataDTO {

@@ -32,7 +32,7 @@ import {UnitOfMeasure} from "../../../enum/unitofmeasure.enum";
 
 export class EegDatasetComponent implements OnInit  {
 
-    @Input() protected mode: Mode;
+    @Input() mode: Mode;
     @Input() public dataset: EegDataset;
     @ViewChild('channelsTable') table: TableComponent;
 

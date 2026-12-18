@@ -60,6 +60,9 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                 @if (eegDataset; as dataset) {
                     <eeg-dataset-details [mode]="mode" [dataset]="dataset"></eeg-dataset-details>
                 }
+                @if (bidsDataset; as dataset) {
+                    <bids-dataset-details [mode]="mode" [dataset]="dataset"></bids-dataset-details>
+                }
 
                 <!-- TODO : other types -->
 

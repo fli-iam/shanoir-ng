@@ -19,10 +19,10 @@ import { allOfEnum, capitalsAndUnderscoresToDisplayable } from "../../utils/app.
 export enum DatasetType {
   Calibration = 'Calibration',
   Ct = 'Ct',
-  Eeg = 'Eeg',
+  Eeg = 'EEG',
   Meg = 'Meg',
   Mesh = 'Mesh',
-  Mr = 'Mr',
+  Mr = 'MR',
   Generic = 'Generic',
   ParameterQuantification = 'ParameterQuantification',
   Pet = 'Pet',

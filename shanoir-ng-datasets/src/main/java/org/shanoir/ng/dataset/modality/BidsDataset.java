@@ -32,7 +32,7 @@ public class BidsDataset extends Dataset {
     /** BIDS data type. */
     private String bidsDataType;
 
-    /** Name of the stored file (the first one if several), filled on demand by DatasetService.populateBidsFileNames. */
+    /** Name of the stored file (the first one if several). */
     @Transient
     private String fileName;
 
