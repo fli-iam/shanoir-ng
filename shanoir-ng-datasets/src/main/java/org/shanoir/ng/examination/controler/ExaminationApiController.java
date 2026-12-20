@@ -102,7 +102,11 @@ public class ExaminationApiController implements ExaminationApi {
     @Override
     public ResponseEntity<Void> deleteExamination(
             @Parameter(description = "id of the examination", required = true) @PathVariable("examinationId") final Long examinationId) {
-        Long studyId = examinationService.findById(examinationId).getStudyId();
+        Examination examination = examinationService.findById(examinationId);
+        if (examination == null) {
+            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+        }
+        Long studyId = examination.getStudyId();
         ShanoirEvent event = null;
         event = new ShanoirEvent(
                 ShanoirEventType.DELETE_EXAMINATION_EVENT,
