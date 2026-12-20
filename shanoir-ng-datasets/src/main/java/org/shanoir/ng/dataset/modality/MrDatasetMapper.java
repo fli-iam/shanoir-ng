@@ -40,11 +40,7 @@ public interface MrDatasetMapper {
 
     @Named("withProcessingAncestorsAndExamination")
     @InheritConfiguration(name = "datasetToDatasetDTOWithProcessingAncestorsAndExaminationPrototype")
-    @Mapping(target = "echoTime", expression = "java(null)")
-    @Mapping(target = "flipAngle", expression = "java(null)")
-    @Mapping(target = "inversionTime", expression = "java(null)")
-    @Mapping(target = "repetitionTime", expression = "java(null)")
-    MrDatasetDTO mrDatasetToMrDatasetDTOWithProcessingAncestorsAndExamination(MrDataset dataset);
+    MrDatasetDTO mrDatasetToMrDatasetDTOWithProcessingAncestorsAndExaminationAndMrData(MrDataset dataset);
 
     @Named("withMetadata")
     @InheritConfiguration(name = "datasetToDatasetDTOWithMetadataPrototype")

@@ -20,6 +20,8 @@ import { TaskState } from '@app/async-tasks/task.model';
 import { EntityService } from '@app/shared/components/entity/entity.abstract.service';
 import { MassDownloadService } from '@app/shared/mass-download/mass-download.service';
 import { Selection } from '@app/studies/study/tree.service';
+import {BidsDataset} from "@app/datasets/dataset/bids/dataset.bids.model";
+import {BidsDatasetComponent} from "@app/datasets/dataset/bids/dataset.bids.component";
 
 import { DicomArchiveService } from '../../import/shared/dicom-archive.service';
 import { EntityComponent } from '../../shared/components/entity/entity.component.abstract';
@@ -44,7 +46,7 @@ import { EegDataset } from './eeg/dataset.eeg.model';
     templateUrl: 'dataset.component.html',
     styleUrls: ['dataset.component.css'],
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [FormsModule, ReactiveFormsModule, FormFooterComponent, CommonDatasetComponent, MrDatasetComponent, EegDatasetComponent, PapayaComponent]
+    imports: [FormsModule, ReactiveFormsModule, FormFooterComponent, CommonDatasetComponent, MrDatasetComponent, EegDatasetComponent, BidsDatasetComponent, PapayaComponent]
 })
 
 export class DatasetComponent extends EntityComponent<Dataset> {
@@ -207,5 +209,9 @@ export class DatasetComponent extends EntityComponent<Dataset> {
 
     get eegDataset(): EegDataset | null {
         return this.dataset.type === 'Eeg' ? this.dataset as EegDataset : null;
+    }
+
+    get bidsDataset(): BidsDataset | null {
+        return this.dataset.type === 'BIDS' ? this.dataset as BidsDataset : null;
     }
 }

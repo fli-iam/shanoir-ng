@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.shanoir.ng.dataset.controler.DatasetApiController;
 import org.shanoir.ng.dataset.dto.mapper.DatasetMapper;
+import org.shanoir.ng.dataset.modality.BidsDatasetMapper;
 import org.shanoir.ng.dataset.modality.EegDatasetMapper;
 import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.modality.MrDatasetMapper;
@@ -34,6 +35,7 @@ import org.shanoir.ng.dataset.repository.DatasetRepository;
 import org.shanoir.ng.dataset.service.CreateDatasetStatisticsService;
 import org.shanoir.ng.dataset.service.DatasetDownloaderServiceImpl;
 import org.shanoir.ng.dataset.service.DatasetService;
+import org.shanoir.ng.dataset.service.ExtendedDatasetService;
 import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.model.GenericDatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.service.DatasetAcquisitionService;
@@ -82,7 +84,13 @@ public class DatasetApiControllerTest {
     private EegDatasetMapper eegDatasetMapper;
 
     @MockitoBean
+    private BidsDatasetMapper bidsDatasetMapper;
+
+    @MockitoBean
     private DatasetService datasetService;
+
+    @MockitoBean
+    private ExtendedDatasetService extendedDatasetService;
 
     @MockitoBean
     private DatasetRepository datasetRepository;

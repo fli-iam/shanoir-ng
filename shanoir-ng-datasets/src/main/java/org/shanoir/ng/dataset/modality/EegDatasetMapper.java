@@ -32,9 +32,7 @@ public interface EegDatasetMapper {
 
     @Named("withProcessingAncestorsAndExamination")
     @InheritConfiguration(name = "datasetToDatasetDTOWithProcessingAncestorsAndExaminationPrototype")
-    @Mapping(target = "channels", expression = "java(null)")
-    @Mapping(target = "events", expression = "java(null)")
-    EegDatasetDTO eegDatasetToEegDatasetDTOWithProcessingAncestorsAndExamination(EegDataset dataset);
+    EegDatasetDTO eegDatasetToEegDatasetDTOWithProcessingAncestorsAndExaminationAndEegData(EegDataset dataset);
 
     @Named("withMetadata")
     @InheritConfiguration(name = "datasetToDatasetDTOWithMetadataPrototype")

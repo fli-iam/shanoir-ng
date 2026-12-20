@@ -30,17 +30,11 @@ import org.shanoir.ng.dataset.dto.DatasetDownloadData;
 import org.shanoir.ng.dataset.dto.DatasetDownloadDataInput;
 import org.shanoir.ng.dataset.dto.DatasetLight;
 import org.shanoir.ng.dataset.dto.mapper.DatasetMapper;
-import org.shanoir.ng.dataset.modality.EegDataset;
-import org.shanoir.ng.dataset.modality.EegDatasetMapper;
-import org.shanoir.ng.dataset.modality.MrDataset;
-import org.shanoir.ng.dataset.modality.MrDatasetMapper;
+import org.shanoir.ng.dataset.modality.*;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.model.OverallStatistics;
 import org.shanoir.ng.dataset.repository.DatasetRepository;
-import org.shanoir.ng.dataset.service.CreateDatasetStatisticsService;
-import org.shanoir.ng.dataset.service.CsvCopyService;
-import org.shanoir.ng.dataset.service.DatasetDownloaderServiceImpl;
-import org.shanoir.ng.dataset.service.DatasetService;
+import org.shanoir.ng.dataset.service.*;
 
 import org.shanoir.ng.datasetacquisition.model.DatasetAcquisition;
 import org.shanoir.ng.datasetacquisition.service.DatasetAcquisitionService;
@@ -106,7 +100,13 @@ public class DatasetApiController implements DatasetApi {
     private EegDatasetMapper eegDatasetMapper;
 
     @Autowired
+    private BidsDatasetMapper bidsDatasetMapper;
+
+    @Autowired
     private DatasetService datasetService;
+
+    @Autowired
+    private ExtendedDatasetService extendedDatasetService;
 
     @Autowired
     private CreateDatasetStatisticsService createDatasetStatisticsService;
@@ -232,13 +232,22 @@ public class DatasetApiController implements DatasetApi {
         if (dataset == null) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
         }
-
-        if (dataset instanceof MrDataset mrDataset) {
-            return new ResponseEntity<>(mrDatasetMapper.mrDatasetToMrDatasetDTOWithProcessingAncestorsAndExamination(mrDataset), HttpStatus.OK);
-        } else if (dataset instanceof EegDataset eegDataset) {
-            return new ResponseEntity<>(eegDatasetMapper.eegDatasetToEegDatasetDTOWithProcessingAncestorsAndExamination(eegDataset), HttpStatus.OK);
-        } else {
-            return new ResponseEntity<>(datasetMapper.datasetToDatasetDTOWithProcessingAncestorsAndExamination(dataset), HttpStatus.OK);
+        switch (dataset) {
+            case MrDataset mrDataset -> {
+                extendedDatasetService.loadMrFields(mrDataset);
+                return new ResponseEntity<>(mrDatasetMapper.mrDatasetToMrDatasetDTOWithProcessingAncestorsAndExaminationAndMrData(mrDataset), HttpStatus.OK);
+            }
+            case EegDataset eegDataset -> {
+                extendedDatasetService.loadEegFields(eegDataset);
+                return new ResponseEntity<>(eegDatasetMapper.eegDatasetToEegDatasetDTOWithProcessingAncestorsAndExaminationAndEegData(eegDataset), HttpStatus.OK);
+            }
+            case BidsDataset bidsDataset -> {
+                extendedDatasetService.loadBidsFields(bidsDataset);
+                return new ResponseEntity<>(bidsDatasetMapper.bidsDatasetToBidsDatasetDTOWithProcessingAncestorsAndExamination(bidsDataset), HttpStatus.OK);
+            }
+            default -> {
+                return new ResponseEntity<>(datasetMapper.datasetToDatasetDTOWithProcessingAncestorsAndExamination(dataset), HttpStatus.OK);
+            }
         }
     }
 

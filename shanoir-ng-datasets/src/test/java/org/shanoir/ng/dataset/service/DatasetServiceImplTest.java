@@ -38,6 +38,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.shanoir.ng.dataset.modality.BidsDataset;
 import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.model.DatasetMetadata;
@@ -105,6 +106,9 @@ class DatasetServiceImplTest {
 
     @InjectMocks
     private DatasetServiceImpl service;
+
+    @InjectMocks
+    private ExtendedDatasetServiceImpl extendedDatasetService;
 
     private Dataset datasetWithCopies() {
         Dataset dataset = new MrDataset();
@@ -220,5 +224,22 @@ class DatasetServiceImplTest {
 
             assertEquals(1L, updated.getSubjectId());
         }
+    }
+
+    @Test
+    void populateBidsFileNamesKeepsTheStoredFileNameOfEachBidsDataset() {
+        BidsDataset eegElectrodes = new BidsDataset();
+        eegElectrodes.setId(51L);
+        BidsDataset ieegElectrodes = new BidsDataset();
+        ieegElectrodes.setId(43L);
+
+        when(repository.findDatasetIdAndFilePath(51L)).thenReturn("file:///datasets/study-1/sub-4/ses-7/eeg/sub-4_ses-7_electrodes.tsv");
+        when(repository.findDatasetIdAndFilePath(43L)).thenReturn("s3://bucket/study-1/sub-4/ses-7/ieeg/sub-4_ses-7_electrodes.tsv");
+
+        extendedDatasetService.loadBidsFields(eegElectrodes);
+        extendedDatasetService.loadBidsFields(ieegElectrodes);
+
+        assertEquals("sub-4_ses-7_electrodes.tsv", eegElectrodes.getFileName());
+        assertEquals("sub-4_ses-7_electrodes.tsv", ieegElectrodes.getFileName());
     }
 }
