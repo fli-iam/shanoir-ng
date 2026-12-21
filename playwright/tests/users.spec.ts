@@ -29,3 +29,47 @@ test('admin-user-create', async ({ page }) => {
   await logout(page);
 });
 
+
+test('admin-center-public-study-create', async ({ page }) => {
+  await login(page, 'ADMIN');
+
+  // center create
+  await page.getByText('Medical configuration').click();
+  await page.getByText('Acquisition centers').click();
+  await page.getByRole('button', { name: '+ New' }).click();
+  await page.locator('#name').click();
+  await page.locator('#name').fill('center-' + randomString);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading')).toContainText('Details on acquisition center', { timeout: 10000});
+  await expect(page.locator('ol')).toContainText('center-' + randomString);
+
+  await page.getByText('Medical data').click();
+  await page.getByText('Studies', { exact: true }).click();
+  await page.getByRole('button', { name: '+ New' }).click();
+  await page.getByRole('textbox').first().click();
+  await page.getByRole('textbox').first().fill('public-study-' + randomString);
+  await page.getByRole('listitem').filter({ hasText: 'Start date' }).getByRole('textbox').fill('2026-10-01');
+  await page.getByRole('listitem').filter({ hasText: 'End date' }).getByRole('textbox').fill('2026-10-31');
+  // select pseudo profile
+  const profileItem = page.getByRole('listitem').filter({ hasText: 'Pseudonymization profile' });
+  await profileItem.getByPlaceholder('Select an option...').click();
+  const option = page.locator('.list > div').filter({ hasText: 'Profile Neurinfo' });
+  await expect(option).toBeVisible();
+  await option.click();
+  await page.getByRole('listitem').filter({ hasText: 'Display as public' }).locator('checkbox').click();
+  // disable study cards
+  await page.getByRole('radio').nth(1).check();
+  // add center to study
+  await page.getByRole('listitem', { name: 'At least one center is' }).click();
+  await page.getByRole('textbox', { name: 'Select a center' }).click();
+  await page.getByText('center-' + randomString).first().click();
+  await page.locator('.commands > span:nth-child(3) > .fas').click();
+  await expect(page.locator('form')).toContainText('center-' + randomString);
+  // save study
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'No' }).click();
+  await expect(page.locator('study-node')).toContainText('study-' + randomString, { timeout: 15000 });
+  await expect(page.getByRole('heading').first()).toContainText('Details on study', { timeout: 15000 });
+
+  await logout(page);
+});
