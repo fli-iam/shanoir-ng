@@ -30,7 +30,7 @@ test('admin-user-create', async ({ page }) => {
 });
 
 
-test('admin-center-public-study-create', async ({ page }) => {
+test('admin-center-public-study-create-request-access', async ({ page }) => {
   await login(page, 'ADMIN');
 
   // center create
@@ -68,8 +68,24 @@ test('admin-center-public-study-create', async ({ page }) => {
   // save study
   await page.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'No' }).click();
-  await expect(page.locator('study-node')).toContainText('study-' + randomString, { timeout: 15000 });
+  await expect(page.locator('study-node')).toContainText('public-study-' + randomString, { timeout: 15000 });
   await expect(page.getByRole('heading').first()).toContainText('Details on study', { timeout: 15000 });
 
   await logout(page);
+  
+  await page.getByText('Request an access').last().click();
+  await page.getByRole('button', { name: 'No, request an account' }).click();
+  await page.locator('#firstName').click();
+  await page.locator('#firstName').fill(randomString);
+  await page.locator('#firstName').press('Tab');
+  await page.locator('#lastName').fill(randomString);
+  await page.locator('#lastName').press('Tab');
+  await page.locator('#email').fill(randomString + '@' + randomString + '.com');
+  await page.locator('input[type="date"]').fill('2099-12-31');
+  await page.locator('account-request-info input[type="text"]').click();
+  await page.locator('account-request-info input[type="text"]').click();
+  await page.locator('account-request-info input[type="text"]').fill('Inria');
+  await page.getByRole('button', { name: 'Request Account' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+
 });
