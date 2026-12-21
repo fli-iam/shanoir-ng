@@ -52,9 +52,11 @@ import javax.xml.datatype.DatatypeConfigurationException;
 import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.XMLGregorianCalendar;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
 import org.apache.hc.core5.http.HttpResponse;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.shanoir.ng.utils.Utils;
 import org.shanoir.uploader.ShUpConfig;
 import org.shanoir.uploader.ShanoirUploader;
 import org.shanoir.uploader.dicom.anonymize.Pseudonymizer;
@@ -629,6 +631,18 @@ public final class Util {
     public static LocalDate convertStringToLocalDate(final String date) {
         DateTimeFormatter pattern = DateTimeFormatter.ofPattern(DATE_PATTERN);
         return LocalDate.parse(date, pattern);
+    }
+
+    /**
+     * Value of a patient identifier (name, IPP, birth date...) to write in the logs:
+     * its SHA-256, to hide it while still following all the log lines of a same
+     * patient, or "<empty>" when it is null or blank.
+     */
+    public static String maskForLog(String value) {
+        if (StringUtils.isBlank(value)) {
+            return "<empty>";
+        }
+        return Utils.sha256(value);
     }
 
 }
