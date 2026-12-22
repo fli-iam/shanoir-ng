@@ -38,6 +38,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.shanoir.ng.dataset.modality.BidsDataset;
 import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.model.DatasetMetadata;
@@ -220,5 +221,47 @@ class DatasetServiceImplTest {
 
             assertEquals(1L, updated.getSubjectId());
         }
+    }
+
+    @Test
+    void populateBidsFileNamesKeepsTheStoredFileNameOfEachBidsDataset() {
+        BidsDataset eegElectrodes = new BidsDataset();
+        eegElectrodes.setId(51L);
+        BidsDataset ieegElectrodes = new BidsDataset();
+        ieegElectrodes.setId(43L);
+        MrDataset mr = new MrDataset();
+        mr.setId(DATASET_ID);
+        when(repository.findDatasetIdsAndFilePaths(Mockito.anyList())).thenReturn(List.of(
+                new Object[] {51L, "file:///datasets/study-1/sub-4/ses-7/eeg/sub-4_ses-7_electrodes.tsv"},
+                new Object[] {43L, "s3://bucket/study-1/sub-4/ses-7/ieeg/sub-4_ses-7_electrodes.tsv"}));
+
+        service.populateBidsFileNames(List.of(eegElectrodes, ieegElectrodes, mr));
+
+        assertEquals("sub-4_ses-7_electrodes.tsv", eegElectrodes.getFileName());
+        assertEquals("sub-4_ses-7_electrodes.tsv", ieegElectrodes.getFileName());
+        verify(repository).findDatasetIdsAndFilePaths(Mockito.argThat(ids -> !ids.contains(DATASET_ID)));
+    }
+
+    @Test
+    void populateBidsFileNamesKeepsTheFirstFileOfADatasetWithSeveralFiles() {
+        BidsDataset dataset = new BidsDataset();
+        dataset.setId(51L);
+        when(repository.findDatasetIdsAndFilePaths(Mockito.anyList())).thenReturn(List.of(
+                new Object[] {51L, "file:///datasets/study-1/sub-4/ses-7/anat/sub-4_ses-7_T1w.nii.gz"},
+                new Object[] {51L, "file:///datasets/study-1/sub-4/ses-7/anat/sub-4_ses-7_T1w_nii.gz"}));
+
+        service.populateBidsFileNames(List.of(dataset));
+
+        assertEquals("sub-4_ses-7_T1w.nii.gz", dataset.getFileName());
+    }
+
+    @Test
+    void populateBidsFileNamesDoesNotQueryWithoutBidsDatasets() {
+        MrDataset mr = new MrDataset();
+        mr.setId(DATASET_ID);
+
+        service.populateBidsFileNames(List.of(mr));
+
+        verify(repository, never()).findDatasetIdsAndFilePaths(Mockito.anyList());
     }
 }

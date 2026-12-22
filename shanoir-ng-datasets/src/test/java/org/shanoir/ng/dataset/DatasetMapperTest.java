@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.shanoir.ng.dataset.dto.DatasetDTO;
 import org.shanoir.ng.dataset.dto.mapper.DatasetMapper;
+import org.shanoir.ng.dataset.modality.BidsDataset;
 import org.shanoir.ng.dataset.modality.MrDataset;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.model.DatasetMetadata;
@@ -75,6 +76,25 @@ public class DatasetMapperTest {
         Assertions.assertNotNull(datasetDTO);
         Assertions.assertTrue(DATASET_ID.equals(datasetDTO.getId()));
         Assertions.assertTrue(DATASET_NAME.equals(datasetDTO.getOriginMetadata().getName()));
+    }
+
+    @Test
+    public void bidsDatasetToDatasetDTOWithMetadataTest() {
+        final BidsDataset dataset = new BidsDataset();
+        dataset.setId(DATASET_ID);
+        dataset.setOriginMetadata(new DatasetMetadata());
+        dataset.setBidsDataType("eeg");
+        dataset.setFileName("sub-4_ses-7_electrodes.tsv");
+        final List<DatasetDTO> datasetDTOs = datasetMapper.datasetListToDatasetDTOListWithMetadata(List.of(dataset));
+        Assertions.assertEquals("eeg", datasetDTOs.get(0).getBidsDataType());
+        Assertions.assertEquals("sub-4_ses-7_electrodes.tsv", datasetDTOs.get(0).getFileName());
+    }
+
+    @Test
+    public void nonBidsDatasetHasNoBidsDataTypeTest() throws ParseException {
+        final DatasetDTO datasetDTO = datasetMapper.datasetToDatasetDTOWithMetadata(createDataset());
+        Assertions.assertNull(datasetDTO.getBidsDataType());
+        Assertions.assertNull(datasetDTO.getFileName());
     }
 
     @Test
