@@ -31,7 +31,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
         <java.version>25</java.version>
         <!-- attention: the below Spring IoC container should match Spring Boot -->
         <!-- current version of Spring Boot 4.0.2 uses Spring Framework 7.0.3 -->
-        <spring.version>7.0.3</spring.version>
+        <spring.version>7.0.9</spring.version>
         <logback.version>1.5.3</logback.version>
         <lombok.version>1.18.26</lombok.version>
         <dcm4che.version>5.31.1</dcm4che.version>
