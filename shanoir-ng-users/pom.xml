@@ -93,6 +93,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -199,6 +200,23 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                 </configuration>
             </plugin>
             <plugin>
+                <groupId>org.hibernate.orm</groupId>
+                <artifactId>hibernate-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>enhance</goal>
+                        </goals>
+                        <configuration>
+                            <enableLazyInitialization>true</enableLazyInitialization>
+                            <enableDirtyTracking>true</enableDirtyTracking>
+                            <enableAssociationManagement>true</enableAssociationManagement>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.graalvm.buildtools</groupId>
                 <artifactId>native-maven-plugin</artifactId>
             </plugin>
@@ -219,6 +237,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                         <env>
                             <BP_NATIVE_IMAGE>true</BP_NATIVE_IMAGE>
                             <BP_NATIVE_IMAGE_BUILD_ARGUMENTS>-H:+AddAllCharsets</BP_NATIVE_IMAGE_BUILD_ARGUMENTS>
+                            <BP_LOG_LEVEL>DEBUG</BP_LOG_LEVEL>
                         </env>
                     </image>
                 </configuration>
@@ -258,5 +277,34 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>ghcr</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <configuration>
+                            <image>
+                                <name>ghcr.io/${env.GHCR_USER}/shanoir-ng-users-native:temp</name>
+                                <publish>true</publish>
+                                <env>
+                                    <BP_OCI_SOURCE>https://github.com/${env.GHCR_USER}/shanoir-ng</BP_OCI_SOURCE>
+                                </env>
+                            </image>
+                            <docker>
+                                <publishRegistry>
+                                    <username>${env.GHCR_USER}</username>
+                                    <password>${env.CR_PAT}</password>
+                                </publishRegistry>
+                            </docker>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
 </project>
