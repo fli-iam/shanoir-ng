@@ -260,11 +260,13 @@ public class DicomImporterService {
                 LOG.info("DICOM instance of serie {} already imported, skipped.", serie.getSeriesDescription());
                 return true;
             }
+            // Before anything is recorded for the instance: when the PACS fails, the exception is a
+            // checked one, so this transaction still commits and would keep a file the PACS lacks.
+            long bytes = sendToPacs(metaInformationAttributes, attributes);
             Dataset dataset = manageDataset(attributes, studyId, subjectId, acquisition, serie);
             DatasetExpression expression = manageDatasetExpression(attributes, dataset);
             datasetExpressionRepository.save(expression);
             solrService.indexDataset(dataset.getId());
-            long bytes = sendToPacs(metaInformationAttributes, attributes);
             countNumberOfFiles(examination, acquisition, serie.getSeriesDescription());
             // Last, so the row locks they take are held for as short a time as possible.
             stowImportCounters.addInstanceToAcquisition(acquisition);
