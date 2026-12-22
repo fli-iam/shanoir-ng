@@ -130,9 +130,9 @@ public class ImportTests extends AbstractTest {
         logger.info("START testImportFromDicomZip..........................");
         logger.info("......................................................");
         try {
+            studyWithStudyCards = createStudyAndCenterAndStudyCardAndAddMembers();
             ImportJobBase importJob = uploadDicomZip(ACR_PHANTOM_T1_ZIP);
             logger.info("TempDirId: {}", importJob.getWorkFolder());
-            studyWithStudyCards = createStudyAndCenterAndStudyCardAndAddMembers();
             if (!importJob.getSeries().isEmpty()) {
                 selectAllSeriesForImport(importJob);
                 org.shanoir.uploader.model.rest.Subject subject = createSubject(importJob, studyWithStudyCards);
@@ -222,9 +222,9 @@ public class ImportTests extends AbstractTest {
         logger.info("START testImportFromDicomZipNoStudyCard...............");
         logger.info("......................................................");
         try {
+            studyNoStudyCards = createStudyAndCenterWithoutStudyCard();
             ImportJobBase importJob = uploadDicomZip(ACR_PHANTOM_T1_ZIP);
             logger.info("TempDirId: {}", importJob.getWorkFolder());
-            studyNoStudyCards = createStudyAndCenterWithoutStudyCard();
             equipment = createEquipment(
                     studyNoStudyCards.getStudyCenterList().get(0).getCenter());
             Assertions.assertNotNull(equipment);
