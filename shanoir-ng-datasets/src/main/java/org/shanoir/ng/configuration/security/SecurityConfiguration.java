@@ -86,11 +86,8 @@ public class SecurityConfiguration {
                                 .access(NeurobagelAccess.authenticatedExceptNeurobagel()))
                 .oauth2ResourceServer(oauth2Configurer -> oauth2Configurer
                         .jwt(jwtConfigurer -> jwtConfigurer.jwtAuthenticationConverter(jwt -> {
-                            Map<String, Collection<String>> realmAccess = jwt.getClaim("realm_access"); // manage
-                                                                                                        // Keycloak
-                                                                                                        // specific JWT
-                                                                                                        // structure
-                                                                                                        // here
+                            Map<String, Collection<String>> realmAccess = jwt.getClaim("realm_access");
+                            // manage Keycloak specific JWT structure here
                             Collection<String> roles = realmAccess.get("roles");
                             var grantedAuthorities = roles.stream()
                                     .map(role -> new SimpleGrantedAuthority(role))
@@ -113,4 +110,5 @@ public class SecurityConfiguration {
         bean.setOrder(Ordered.HIGHEST_PRECEDENCE);
         return bean;
     }
+
 }
