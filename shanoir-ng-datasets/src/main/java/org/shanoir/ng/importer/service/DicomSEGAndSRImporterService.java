@@ -137,8 +137,9 @@ public class DicomSEGAndSRImporterService {
             return false;
         }
         try {
-            createDataset(modality, examination, dataset, datasetAttributes, canAnnotate);
+            // Sent first: a PACS failure must not leave a dataset that points to nothing.
             dicomImporterService.sendToPacs(metaInformationAttributes, datasetAttributes);
+            createDataset(modality, examination, dataset, datasetAttributes, canAnnotate);
         } catch (Exception e) {
             LOG.error("Error during import of DICOM SEG/SR.", e);
             return false;
