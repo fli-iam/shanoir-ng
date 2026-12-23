@@ -463,6 +463,12 @@ export class SubjectComponent extends EntityComponent<Subject> implements OnDest
     }
 
     private setSubjectBirthDateToFirstOfJanuary(): void {
+        // optional for an already anonymized or a non living subject: an empty date (null when
+        // prefilled from a DICOM without birth date, undefined when never entered) is set to 1970-01-01
+        if (!this.subject.birthDate) {
+            this.subject.birthDate = new Date(1970, 0, 1);
+            return;
+        }
         const newDate: Date = new Date(new Date(this.subject.birthDate).getFullYear(), 0, 1);
         this.subject.birthDate = newDate;
     }
