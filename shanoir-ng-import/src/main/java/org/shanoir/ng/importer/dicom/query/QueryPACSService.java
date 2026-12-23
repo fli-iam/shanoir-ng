@@ -19,6 +19,7 @@ import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -600,9 +601,24 @@ public class QueryPACSService {
         };
         List<Attributes> seriesAttr = queryCFind(association, params, QueryRetrieveLevel.SERIES);
         if (seriesAttr != null) {
-            List<Serie> series = new ArrayList<Serie>();
-            seriesAttr.parallelStream().forEach(s -> processDICOMSerie(s, association, study, modality, series));
-            series.sort(new SeriesNumberOrAcquisitionTimeOrDescriptionSorter());
+            Set<String> seenSeriesUIDs = new HashSet<>();
+            List<Attributes> uniqueSeriesAttr = new ArrayList<>();
+            for (Attributes attrs : seriesAttr) {
+                String seriesInstanceUID = attrs.getString(Tag.SeriesInstanceUID);
+                if (seriesInstanceUID == null || seenSeriesUIDs.add(seriesInstanceUID)) {
+                    uniqueSeriesAttr.add(attrs);
+                }
+            }
+            if (uniqueSeriesAttr.size() != seriesAttr.size()) {
+                LOG.info("Removed {} duplicate series returned by DICOM server",
+                        seriesAttr.size() - uniqueSeriesAttr.size());
+            }
+            List<Serie> series = new ArrayList<>();
+            uniqueSeriesAttr.parallelStream()
+                    .forEach(s -> processDICOMSerie(s, association, study, modality, series));
+            synchronized (series) {
+                series.sort(new SeriesNumberOrAcquisitionTimeOrDescriptionSorter());
+            }
             LOG.info("{} series returned by DICOM server", series.size());
             study.setSeries(series);
         }
