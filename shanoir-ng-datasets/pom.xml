@@ -70,7 +70,7 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
-            <!-- do not put scope test here: compile errors: org.json package will be missing -->
+            <scope>test</scope>
         </dependency>
 
         <!-- Shanoir -->
