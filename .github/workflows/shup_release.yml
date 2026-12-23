@@ -79,7 +79,7 @@ jobs:
         run: |
           jlink \
             --module-path $JAVA_HOME/jmods \
-            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets \
+            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets,jdk.net \
             --output shanoir-uploader/target/custom-runtime \
             --compress zip-6 \
             --strip-debug \
@@ -148,7 +148,7 @@ jobs:
         run: |
           jlink `
             --module-path $Env:JAVA_HOME\jmods `
-            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets `
+            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets,jdk.net `
             --output shanoir-uploader/target/custom-runtime `
             --compress zip-6 `
             --strip-debug `
@@ -217,7 +217,7 @@ jobs:
         run: |
           jlink \
             --module-path $JAVA_HOME/jmods \
-            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets \
+            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets,jdk.net \
             --output shanoir-uploader/target/custom-runtime \
             --compress zip-6 \
             --strip-debug \
