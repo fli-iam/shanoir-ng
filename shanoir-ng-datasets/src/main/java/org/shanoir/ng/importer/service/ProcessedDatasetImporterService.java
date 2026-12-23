@@ -24,7 +24,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 
-import org.awaitility.reflect.exception.FieldNotFoundException;
 import org.dcm4che3.data.Attributes;
 import org.dcm4che3.io.DicomInputStream;
 import org.shanoir.ng.dataset.model.Dataset;
@@ -140,7 +139,7 @@ public class ProcessedDatasetImporterService {
         }
     }
 
-    private Attributes checkIfDICOM(File processedDatasetFile) throws FieldNotFoundException {
+    private Attributes checkIfDICOM(File processedDatasetFile) throws IOException {
         if (processedDatasetFile.exists()) {
             // We pass here by using DicomInputStream,
             // in case processed dataset file does not end with .dcm
@@ -151,7 +150,7 @@ public class ProcessedDatasetImporterService {
             }
         } else {
             LOG.error("Processed dataset file not existing: {}", processedDatasetFile.getAbsolutePath());
-            throw new FieldNotFoundException("Processed dataset file not existing.");
+            throw new IOException("Processed dataset file not existing.");
         }
         return null;
     }
