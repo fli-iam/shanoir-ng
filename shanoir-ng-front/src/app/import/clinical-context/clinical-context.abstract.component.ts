@@ -199,7 +199,7 @@ export abstract class AbstractClinicalContextComponent implements OnDestroy, OnI
     }
 
     private completeStudyCenters(): Promise<void> {
-        return Promise.all([this.studyService.findStudiesICanImport(), this.centerService.getAll()])
+        return Promise.all([this.studyService.findStudiesICanImport({ withCenterList: true }), this.centerService.getAll()])
             .then(([allStudies, allCenters]) => {
                 this.studyOptions = [];
                 this.allCenters = allCenters;

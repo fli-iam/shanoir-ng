@@ -397,7 +397,7 @@ public class ExaminationServiceImpl implements ExaminationService {
         List<Examination> exams = this.findByStudyId(studyId);
         long size = 0L;
         for (Examination exam : exams) {
-            for (String path : exam.getExtraDataFilePathList()) {
+            for (String path : exam.getExtraDataFilePathList()) { //TODO maybe do one request for all, returning directly
                 size += storageService.getFileSizeExtraData(exam.getId(), path);
             }
         }
