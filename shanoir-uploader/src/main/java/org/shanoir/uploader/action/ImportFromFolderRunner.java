@@ -45,11 +45,9 @@ import org.shanoir.uploader.model.FolderImport;
 import org.shanoir.uploader.model.rest.AcquisitionEquipment;
 import org.shanoir.uploader.model.rest.Subject;
 import org.shanoir.uploader.service.rest.ShanoirUploaderServiceClient;
+import org.shanoir.uploader.utils.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 public class ImportFromFolderRunner extends SwingWorker<Void, Integer>  {
 
@@ -133,10 +131,8 @@ public class ImportFromFolderRunner extends SwingWorker<Void, Integer>  {
             }
             final DicomDirToModelService dicomDirReader = new DicomDirToModelService();
             patients = dicomDirReader.readDicomDirToPatients(dicomDirFile);
-            ObjectMapper mapper = new ObjectMapper();
-            mapper.registerModule(new JavaTimeModule());
 
-            LOG.error(mapper.writeValueAsString(this.folderimport.getStudyCard()));
+            LOG.error(Util.mapper.writeValueAsString(this.folderimport.getStudyCard()));
             String filePathDicomDir = selectedRootDir.toString();
 
             // clean up in case of dicomdir generated
@@ -154,9 +150,6 @@ public class ImportFromFolderRunner extends SwingWorker<Void, Integer>  {
         // Create dicom data to be able to move things
         Subject subject = null;
         Set<SerieTreeNode> selectedSeriesNodes = new HashSet<>();
-
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
 
         PatientTreeNode patNode = new PatientTreeNode(patients.get(0));
         StudyTreeNode stNode = new StudyTreeNode(patients.get(0).getStudies().get(0));
@@ -230,7 +223,8 @@ public class ImportFromFolderRunner extends SwingWorker<Void, Integer>  {
 //            ImportUtils.addSubjectStudy(study, subject, SubjectType.PATIENT, true, null);
 
             // Get center ID from study card
-            subject = shanoirUploaderServiceClientNG.createSubject(subject, true, this.folderimport.getStudyCard().getCenterId());
+            // the name is built from the study and folder names: the study's subject name pattern does not apply
+            subject = shanoirUploaderServiceClientNG.createSubject(subject, true, this.folderimport.getStudyCard().getCenterId(), false);
             this.folderimport.getListOfSubjectsForStudy().add(subject);
         }
         if (subject == null) {

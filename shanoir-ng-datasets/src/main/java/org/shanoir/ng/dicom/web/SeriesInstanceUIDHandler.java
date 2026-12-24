@@ -125,6 +125,7 @@ public class SeriesInstanceUIDHandler {
         LOG.info("DICOMWeb caches cleared: virtualUIDToSeriesInstanceUIDCache, examinationToSeriesVirtualUIDsCache");
     }
 
+    @Transactional(readOnly = true)
     public String resolveSeriesInstanceUID(String seriesOrVirtualUID) {
         if (isAcquisitionUID(seriesOrVirtualUID)) {
             return findSeriesInstanceUIDFromCacheOrDatabase(seriesOrVirtualUID);
@@ -313,7 +314,6 @@ public class SeriesInstanceUIDHandler {
         }
     }
 
-    @Transactional(readOnly = true)
     public String findSeriesInstanceUIDFromCacheOrDatabase(String acquisitionUID) {
         String seriesInstanceUID = virtualUIDToSeriesInstanceUIDCache.get(acquisitionUID);
         if (seriesInstanceUID == null) {

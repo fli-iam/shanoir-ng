@@ -15,9 +15,9 @@
 package org.shanoir.ng.study.service;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,6 +39,7 @@ import org.shanoir.ng.study.model.Study;
 import org.shanoir.ng.studycenter.StudyCenter;
 import org.shanoir.ng.subject.model.Subject;
 import org.shanoir.ng.subject.repository.SubjectRepository;
+import org.shanoir.ng.subject.service.SubjectNamePatterns;
 import org.shanoir.ng.subject.service.SubjectService;
 import org.shanoir.ng.tag.model.Tag;
 import org.shanoir.ng.utils.KeycloakUtil;
@@ -47,13 +48,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Implementation of RelatedDataset service.
@@ -88,6 +90,8 @@ public class RelatedDatasetServiceImpl implements RelatedDatasetService {
 
     private static final Logger LOG = LoggerFactory.getLogger(RelatedDatasetServiceImpl.class);
 
+    private static final int SUBJECT_BATCH_SIZE = 200;
+
 
     @Override
     @Transactional
@@ -105,14 +109,22 @@ public class RelatedDatasetServiceImpl implements RelatedDatasetService {
             event.setId(copyData.getTaskId());
         }
         eventService.publishEvent(event);
-        Study targetStudy = studyService.findById(copyData.getTargetStudyId());
-        Map<Long, IdName> subjectMapping = createSubjectsInTargetStudy(copyData.getSubjects(), targetStudy, event);
-        addCentersInTargetStudy(copyData.getCenterIds(), targetStudy, event);
-        copyDatasetsToStudy(copyData.getDatasetIds(), copyData.getTargetStudyId(), subjectMapping, event);
+        try {
+            Study targetStudy = studyService.findById(copyData.getTargetStudyId());
+            // centers first: the subject name pattern of the target study depends on its centers
+            addCentersInTargetStudy(copyData.getCenterIds(), targetStudy, event);
+            Map<Long, IdName> subjectMapping = createSubjectsInTargetStudy(copyData.getSubjects(), copyData.getCenterIds(), targetStudy, event);
+            copyDatasetsToStudy(copyData.getDatasetIds(), copyData.getTargetStudyId(), subjectMapping, event);
+        } catch (ShanoirException | RuntimeException e) {
+            // the event is already published as in progress: close it, as the transaction is rolled back
+            eventService.publishErrorEvent(event, "Copy datasets failed: " + e.getMessage());
+            throw e;
+        }
         return event.getId();
     }
 
-    private Map<Long, IdName> createSubjectsInTargetStudy(List<CopyData.SubjectCopy> subjects, Study targetStudy, ShanoirEvent event) throws ShanoirException {
+    private Map<Long, IdName> createSubjectsInTargetStudy(List<CopyData.SubjectCopy> subjects, List<Long> copiedCenterIds,
+            Study targetStudy, ShanoirEvent event) throws ShanoirException {
         LOG.info("Starting createSubjectsInTargetStudy");
         eventService.publishEvent(event, "Creating subjects in target study", 0f);
         long startTime = System.currentTimeMillis();
@@ -123,29 +135,46 @@ public class RelatedDatasetServiceImpl implements RelatedDatasetService {
         Map<Long, Subject> sourceSubjects = subjectRepository.findWithTagsByIdIn(subjects.stream().map(CopyData.SubjectCopy::getId).toList()).stream()
                 .collect(Collectors.toMap(Subject::getId, s -> s));
         checkInputSubjects(subjects, sourceSubjects);
+        Map<String, Tag> targetTagsByName = createTagsInTargetStudy(sourceSubjects.values(), targetStudy);
 
         List<String> names = subjects.stream()
                 .map(CopyData.SubjectCopy::getNewName)
                 .toList();
-        Map<String, Subject> existingByName = subjectRepository.findByStudyIdAndNameIn(targetStudy.getId(), names).stream()
-                .collect(Collectors.toMap(Subject::getName, s -> s));
+        Map<String, IdName> existingByName = subjectRepository.findByStudyIdAndNameIn(targetStudy.getId(), names).stream()
+                .collect(Collectors.toMap(Subject::getName, s -> new IdName(s.getId(), s.getName())));
+
+        String namePattern = SubjectNamePatterns.toRegex(targetStudy);
+        Map<String, Long> lastIdByNameBase = new HashMap<>();
 
         for (CopyData.SubjectCopy subjectCopy : subjects) {
             Subject sourceSubject = sourceSubjects.get(subjectCopy.getId()); // cannot be null because of checkInputSubjects
-            Subject targetSubject = existingByName.get(subjectCopy.getNewName());
+            String newName = subjectCopy.getNewName();
+            boolean generatedName = false;
+            if (namePattern != null && (newName == null || newName.trim().isEmpty())) {
+                // without a name, the source subject's name would be kept, which can't satisfy the target pattern
+                Long centerId = subjectCopy.getCenterId() != null ? subjectCopy.getCenterId()
+                        : (copiedCenterIds != null && copiedCenterIds.size() == 1 ? copiedCenterIds.get(0) : null);
+                newName = generateSubjectName(targetStudy, centerId, lastIdByNameBase);
+                generatedName = true;
+            }
+            IdName targetSubject = generatedName ? null : existingByName.get(newName);
             if (targetSubject == null) {
-                Subject createdSubject = createNewSubjectInTargetStudy(targetStudy, sourceSubject, subjectCopy.getNewName(), false);
-                existingByName.put(createdSubject.getName(), createdSubject);
-                subjectMapping.put(sourceSubject.getId(), new IdName(createdSubject.getId(), createdSubject.getName()));
+                Subject createdSubject = createNewSubjectInTargetStudy(targetStudy, sourceSubject, newName, targetTagsByName, false);
+                IdName createdIdName = new IdName(createdSubject.getId(), createdSubject.getName());
+                existingByName.put(createdIdName.getName(), createdIdName);
+                subjectMapping.put(sourceSubject.getId(), createdIdName);
                 createdSubjects.add(createdSubject);
-                if (++i % 200 == 0) {
+                if (++i % SUBJECT_BATCH_SIZE == 0) {
+                    // sent before clear() so that the DTO mapping runs on managed entities
+                    subjectService.updateSubjectBatchInMicroservices(createdSubjects);
+                    createdSubjects.clear();
                     entityManager.flush();
                     entityManager.clear();
                 }
             } else {
                 // subject with same name already exists in target study, whether it was created in this batch or already existed,
                 // we consider that it's the same subject and we map source subject to existing one in target study
-                subjectMapping.put(sourceSubject.getId(), new IdName(targetSubject.getId(), targetSubject.getName()));
+                subjectMapping.put(sourceSubject.getId(), targetSubject);
             }
         }
         if (!createdSubjects.isEmpty()) {
@@ -172,18 +201,75 @@ public class RelatedDatasetServiceImpl implements RelatedDatasetService {
         }
     }
 
+    /**
+     * Next free name matching the target study's pattern: first custom name prefix (or study name),
+     * the center index when the pattern uses it, then the next unused identifier. The center index is
+     * the one of the copied datasets' center in the target study or, when this center has none (e.g. an
+     * imaging center only used for acquisitions), the one of the only indexed center the user has rights on.
+     *
+     * @param lastIdByNameBase last identifier given per name base during this copy, so subjects of the
+     *                         same batch don't get the same name
+     */
+    private String generateSubjectName(Study targetStudy, Long centerId,
+            Map<String, Long> lastIdByNameBase) throws ShanoirException {
+        String centerPrefix = null;
+        if (SubjectNamePatterns.usesCenterIndex(targetStudy)) {
+            if (centerId != null && targetStudy.getStudyCenterList() != null) {
+                centerPrefix = targetStudy.getStudyCenterList().stream()
+                        .filter(studyCenter -> studyCenter.getCenter() != null && centerId.equals(studyCenter.getCenter().getId()))
+                        .map(StudyCenter::getSubjectNamePrefix)
+                        .filter(prefix -> prefix != null && !prefix.isEmpty())
+                        .findFirst().orElse(null);
+            }
+            List<String> allowedIndexes = subjectService.allowedCenterIndexes(targetStudy);
+            if (centerPrefix == null || !allowedIndexes.contains(centerPrefix)) {
+                centerPrefix = allowedIndexes.size() == 1 ? allowedIndexes.get(0) : null;
+            }
+        }
+        SubjectNamePatterns.NameBase nameBase = SubjectNamePatterns.nameBase(targetStudy, centerPrefix);
+        if (nameBase == null) {
+            // the pattern requires a center index, and the one to use can't be chosen
+            throw new ShanoirException("The subject names of study \"" + targetStudy.getName() + "\" contain a center index,"
+                    + " which can't be chosen automatically for the copied subject: please enter the subject name.",
+                    HttpStatus.UNPROCESSABLE_ENTITY.value());
+        }
+        String base = nameBase.base();
+        Long lastId = lastIdByNameBase.get(base);
+        if (lastId == null) {
+            lastId = 0L;
+            for (String name : subjectRepository.findNamesByStudyIdAndNameStartingWith(targetStudy.getId(), base)) {
+                // LIKE treats "_" and "%" as wildcards, so re-check the exact prefix
+                String id = name.startsWith(base) ? name.substring(base.length()) : "";
+                if (id.length() == nameBase.idLength() && id.chars().allMatch(Character::isDigit)) {
+                    try {
+                        lastId = Math.max(lastId, Long.parseLong(id));
+                    } catch (NumberFormatException e) {
+                        // identifier too long for a long: not one we could have generated, ignore it
+                    }
+                }
+            }
+        }
+        long nextId = lastId + 1;
+        String id = String.format("%0" + nameBase.idLength() + "d", nextId);
+        if (id.length() > nameBase.idLength()) {
+            throw new ShanoirException("No subject name left for the subject name pattern of study \"" + targetStudy.getName()
+                    + "\", please enter the subject name.", HttpStatus.UNPROCESSABLE_ENTITY.value());
+        }
+        String name = base + id;
+        lastIdByNameBase.put(base, nextId);
+        return name;
+    }
+
     private Subject createNewSubjectInTargetStudy(Study targetStudy, Subject sourceSubject, String newSubjectName,
-            boolean withAMQP) throws ShanoirException {
+            Map<String, Tag> targetTagsByName, boolean withAMQP) throws ShanoirException {
         Subject clonedSubject = new Subject(sourceSubject, targetStudy);
-        List<Tag> newTags = addTagsInTargetStudy(sourceSubject, targetStudy);
         if (newSubjectName != null && !newSubjectName.trim().isEmpty()) {
             clonedSubject.setName(newSubjectName);
         }
-        if (!sourceSubject.getTags().isEmpty()) {
-            clonedSubject.setTags(new HashSet<>(newTags));
-            for (Tag tag : newTags) {
-                tag.getSubjects().add(clonedSubject);
-            }
+        if (sourceSubject.getTags() != null) {
+            clonedSubject.setTags(sourceSubject.getTags().stream()
+                    .map(tag -> targetTagsByName.get(tag.getName()))
+                    .collect(Collectors.toSet()));
         }
         clonedSubject = subjectService.create(clonedSubject, withAMQP);
         if (clonedSubject != null && clonedSubject.isPreclinical()) {
@@ -192,24 +278,32 @@ public class RelatedDatasetServiceImpl implements RelatedDatasetService {
         return clonedSubject;
     }
 
-    private List<Tag> addTagsInTargetStudy(Subject sourceSubject, Study targetStudy) {
-        List<Tag> newTags = new ArrayList<>();
-        if (sourceSubject.getTags() != null) {
-            Set<String> existingTagNames = targetStudy.getTags().stream()
-                    .map(t -> t.getName())
-                    .collect(Collectors.toSet());
+    /**
+     * Creates the tags of the source subjects missing in the target study, then flushes so that every
+     * tag has an id. Returns all the target study tags by name.
+     */
+    private Map<String, Tag> createTagsInTargetStudy(Collection<Subject> sourceSubjects, Study targetStudy) {
+        Map<String, Tag> tagsByName = new HashMap<>();
+        for (Tag tag : targetStudy.getTags()) {
+            tagsByName.put(tag.getName(), tag);
+        }
+        for (Subject sourceSubject : sourceSubjects) {
+            if (sourceSubject.getTags() == null) {
+                continue;
+            }
             for (Tag tag : sourceSubject.getTags()) {
-                if (existingTagNames.add(tag.getName())) {
+                tagsByName.computeIfAbsent(tag.getName(), name -> {
                     Tag newTag = new Tag();
-                    newTag.setName(tag.getName());
-                    newTag.setStudy(targetStudy);
+                    newTag.setName(name);
                     newTag.setColor(tag.getColor());
+                    newTag.setStudy(targetStudy);
                     targetStudy.getTags().add(newTag);
-                    newTags.add(newTag);
-                }
+                    return newTag;
+                });
             }
         }
-        return newTags;
+        entityManager.flush();
+        return tagsByName;
     }
 
     private void createNewAnimalSubject(Long sourceSubjectId, Long targetSubjectId) throws MicroServiceCommunicationException {

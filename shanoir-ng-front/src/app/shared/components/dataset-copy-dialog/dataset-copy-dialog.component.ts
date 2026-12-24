@@ -16,8 +16,12 @@ import { HttpClient } from '@angular/common/http';
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
+import { CenterService } from '@app/centers/shared/center.service';
 import { CopyData, CopyDataService } from '@app/studies/shared/copy-data.service';
+import { Study } from '@app/studies/shared/study.model';
 import { StudyService } from '@app/studies/shared/study.service';
+import { allowedCenterIndexes, centerIndexForNewSubject, SubjectNameConfig, subjectNameExamples, usesCenterIndex }
+    from '@app/studies/shared/subject-name-config.model';
 
 import { StudyRightsService } from "../../../studies/shared/study-rights.service";
 import { StudyUserRight } from "../../../studies/shared/study-user-right.enum";
@@ -55,6 +59,16 @@ export class DatasetCopyDialogComponent {
     protected centerIds: number[] = [];
     protected subjectIds: number[] = [];
     protected consoleService = inject(ConsoleService);
+    /** Selected target study with its subject name pattern and centers, null if it has no pattern. */
+    protected targetStudy: Study = null;
+    /** Names the copied subject could have in the target study, with its prefixes and center index. */
+    protected targetNameExamples: string[] = [];
+    /** A name can be generated for the copied subject: the center index to use, if any, is known. */
+    protected nameCanBeGenerated: boolean = true;
+    /** The target study's names contain a center index, and none of the centers the user has rights on has one. */
+    protected noAllowedCenterIndex: boolean = false;
+    private studiesById: Promise<Map<number, Study>>;
+    private centerService = inject(CenterService);
 
     constructor(private http: HttpClient,
         private studyRightsService: StudyRightsService,
@@ -68,6 +82,7 @@ export class DatasetCopyDialogComponent {
             this.sortStudies();
             this.checkImportRightsOnDatasets();
         });
+
         this.ownRef = modalRef;
         this.inputDatasets = inputDatasets;
     }
@@ -123,6 +138,10 @@ export class DatasetCopyDialogComponent {
                     this.canCopy = false;
                     if (reason.status == 403) {
                         this.statusMessage = "You must have IMPORT right.";
+                    } else if (reason.status == 422) {
+                        // e.g. no subject name matching the target study's pattern could be built
+                        this.statusMessage = this.extractErrorMessage(reason);
+                        this.canCopy = true;
                     } else {
                         this.close();
                         throw Error(reason);
@@ -172,6 +191,56 @@ export class DatasetCopyDialogComponent {
 
     pickStudy(study: IdName) {
         this.selectedStudy = study;
+        this.targetStudy = null;
+        this.targetNameExamples = [];
+        this.nameCanBeGenerated = true;
+        this.noAllowedCenterIndex = false;
+        if (!study) return;
+        if (!this.studiesById) {
+            this.studiesById = this.studyService.getStudyNamesAndCenters().then(studies =>
+                new Map((studies ?? []).map(s => [s.id, s] as [number, Study])));
+        }
+        this.studiesById.then(studies => {
+            const targetStudy: Study = studies.get(study.id);
+            if (!targetStudy?.subjectNamePattern || !targetStudy.subjectNameConfig) return null;
+            const accessibleCenterIds: Promise<number[]> = usesCenterIndex(targetStudy.subjectNameConfig)
+                ? this.centerService.getCentersByStudyId(targetStudy.id).then(centers => (centers ?? []).map(center => center.id))
+                : Promise.resolve([]);
+            return accessibleCenterIds.then(centerIds => {
+                if (this.selectedStudy?.id != study.id) return; // another study was picked meanwhile
+                this.targetStudy = targetStudy;
+                this.buildTargetNameExamples(targetStudy, centerIds);
+            });
+        }).catch(() => { /* no name proposal in the dialog, the backend still checks the names */ });
+    }
+
+    /**
+     * Examples of names in the target study, built with the target study's prefixes and the center index
+     * the backend would use (see RelatedDatasetServiceImpl.generateSubjectName()): the index of the copied
+     * datasets' center in the target study or, when it has none, the only index of a center the user has
+     * rights on, e.g. "TARGET-02-0001". Otherwise one example per index the user may use.
+     */
+    private buildTargetNameExamples(targetStudy: Study, accessibleCenterIds: number[]) {
+        const config: SubjectNameConfig = targetStudy.subjectNameConfig;
+        let indexes: string[] = [];
+        if (usesCenterIndex(config)) {
+            const allowedIndexes: string[] = allowedCenterIndexes(targetStudy, accessibleCenterIds);
+            const centerIds: number[] = Array.from(new Set(this.inputDatasets.map(d => d.centerId)));
+            const centerIndex: string = centerIds.length == 1 ? centerIndexForNewSubject(targetStudy, centerIds[0], allowedIndexes) : null;
+            this.noAllowedCenterIndex = allowedIndexes.length == 0;
+            this.nameCanBeGenerated = !!centerIndex;
+            indexes = centerIndex ? [centerIndex] : allowedIndexes;
+        }
+        this.targetNameExamples = subjectNameExamples(targetStudy, indexes);
+    }
+
+    private extractErrorMessage(reason: any): string {
+        // the copy request uses responseType 'text', so the error body is a JSON string
+        try {
+            const error = typeof reason.error == 'string' ? JSON.parse(reason.error) : reason.error;
+            if (error?.message) return error.message;
+        } catch { /* not JSON */ }
+        return 'The copy could not be done.';
     }
 
     close() {

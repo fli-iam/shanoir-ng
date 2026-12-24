@@ -192,6 +192,10 @@ export class StudyUserListComponent implements ControlValueAccessor, OnChanges {
             const index = su.studyUserRights.indexOf(right, 0);
             if (index > -1) su.studyUserRights.splice(index, 1);
         }
+        // Study admins have no expiration date (the backend drops it on save)
+        if (right == StudyUserRight.CAN_ADMINISTRATE && selected) {
+            su.expirationDate = null;
+        }
         this.onStudyUserEdit();
     }
 
@@ -205,6 +209,14 @@ export class StudyUserListComponent implements ControlValueAccessor, OnChanges {
             su.centers.splice(index, 1);
         }
         this.onStudyUserEdit();
+    }
+
+    /**
+     * Study admins have no expiration date, so the field is hidden for them
+     */
+    showExpiration(su: StudyUser): boolean {
+        return (!!su.expirationDate || this.mode != 'view')
+            && !su.studyUserRights.includes(StudyUserRight.CAN_ADMINISTRATE);
     }
 
     onExpirationChange(su: StudyUser, expiration: Date) {
