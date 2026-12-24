@@ -79,7 +79,7 @@ jobs:
         run: |
           jlink \
             --module-path $JAVA_HOME/jmods \
-            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets \
+            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets,jdk.net \
             --output shanoir-uploader/target/custom-runtime \
             --compress zip-6 \
             --strip-debug \
@@ -94,9 +94,12 @@ jobs:
         run: |
           cd shanoir-uploader
           mkdir target/packages
+          # Only the application jar goes into the installer, not the whole target folder
+          mkdir target/jpackage-input
+          cp target/shanoir-uploader-${{ needs.setup-version.outputs.version_part }}-jar-with-dependencies.jar target/jpackage-input/
           jpackage \
             --type deb \
-            --input target \
+            --input target/jpackage-input \
             --dest target/packages \
             --vendor "Inria" \
             --copyright "© 2026 Inria" \
@@ -148,7 +151,7 @@ jobs:
         run: |
           jlink `
             --module-path $Env:JAVA_HOME\jmods `
-            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets `
+            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets,jdk.net `
             --output shanoir-uploader/target/custom-runtime `
             --compress zip-6 `
             --strip-debug `
@@ -164,9 +167,12 @@ jobs:
         run: |
           cd shanoir-uploader
           mkdir target/packages
+          # Only the application jar goes into the installer, not the whole target folder
+          New-Item -ItemType Directory -Path target/jpackage-input | Out-Null
+          Copy-Item "target/shanoir-uploader-${{ needs.setup-version.outputs.version_part }}-jar-with-dependencies.jar" target/jpackage-input/
           jpackage `
             --type exe `
-            --input target `
+            --input target/jpackage-input `
             --dest target/packages `
             --vendor "Inria" `
             --copyright "© 2026 Inria" `
@@ -217,7 +223,7 @@ jobs:
         run: |
           jlink \
             --module-path $JAVA_HOME/jmods \
-            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets \
+            --add-modules java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql,java.xml.crypto,jdk.crypto.ec,jdk.jfr,jdk.unsupported,java.logging,jdk.charsets,jdk.net \
             --output shanoir-uploader/target/custom-runtime \
             --compress zip-6 \
             --strip-debug \
@@ -232,9 +238,12 @@ jobs:
         run: |
           cd shanoir-uploader
           mkdir target/packages
+          # Only the application jar goes into the installer, not the whole target folder
+          mkdir target/jpackage-input
+          cp target/shanoir-uploader-${{ needs.setup-version.outputs.version_part }}-jar-with-dependencies.jar target/jpackage-input/
           jpackage \
             --type dmg \
-            --input target \
+            --input target/jpackage-input \
             --dest target/packages \
             --vendor "Inria" \
             --copyright "© 2026 Inria" \
