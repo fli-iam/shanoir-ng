@@ -30,7 +30,6 @@ import java.util.stream.StreamSupport;
 
 import org.apache.commons.collections4.ListUtils;
 import org.apache.solr.common.util.Pair;
-import org.assertj.core.util.Lists;
 import org.shanoir.ng.dataset.model.Dataset;
 import org.shanoir.ng.dataset.repository.DatasetRepository;
 import org.shanoir.ng.dataset.service.DatasetDownloaderServiceImpl;
@@ -305,14 +304,19 @@ public class ProcessingDownloaderServiceImpl extends DatasetDownloaderServiceImp
         }
     }
 
-    //Some types need a tiny change. For example, dataset.name does not exist, metadata.name is required here.
+    // Some types need a tiny change. For example, dataset.name does not exist, metadata.name is required here.
     protected String correctFilterType(String type) {
-        String table = type.split("\\.")[0];
-        String field = type.split("\\.")[1];
+        String[] parts = type.split("\\.");
+        if (parts.length < 2) {
+            return type;
+        }
+        String table = parts[0];
+        String field = parts[1];
         return switch (table) {
-            case "dataset" -> Lists.list("name").contains(field) ? "metadata." + field : type;
-            case "processing" -> Lists.list("name", "status", "pipeline_identifier").contains(field) ? "monitoring." + field : type;
+            case "dataset" -> List.of("name").contains(field) ? "metadata." + field : type;
+            case "processing" -> List.of("name", "status", "pipeline_identifier").contains(field) ? "monitoring." + field : type;
             default -> type;
         };
     }
+
 }

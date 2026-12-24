@@ -59,9 +59,6 @@ spring:
           import_files_sql_extractor: org.hibernate.tool.schema.internal.script.MultiLineSqlScriptExtractor
   main:
     allow-circular-references: true
-  mvc:
-    pathmatch:
-      matching-strategy: ANT_PATH_MATCHER
   sql:
     init:
       data-locations: classpath:/scripts/import.sql

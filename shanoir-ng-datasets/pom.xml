@@ -16,7 +16,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.7</version>
+        <version>4.2.1</version>
         <relativePath />
     </parent>
 
@@ -30,6 +30,8 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>25</java.version>
+        <!-- Use same version here as in ShanoirUploader -->
+        <json.version>20260719</json.version>
         <mariadb.version>3.5.11</mariadb.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <solrj.version>9.4.1</solrj.version>
@@ -61,7 +63,7 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-amqp</artifactId>
+            <artifactId>spring-boot-starter-rabbitmq</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -70,14 +72,14 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
-            <!-- do not put scope test here: compile errors: org.json package will be missing -->
+            <scope>test</scope>
         </dependency>
 
         <!-- Shanoir -->
         <dependency>
             <groupId>org.shanoir-ng</groupId>
             <artifactId>shanoir-ng-ms-common-jackson3</artifactId>
-            <version>4.0.7</version>
+            <version>4.2.1</version>
         </dependency>
         <dependency>
             <groupId>org.shanoir.anonymization</groupId>
@@ -111,10 +113,14 @@
             <version>${dcm4che.version}</version>
         </dependency>
 
-        <!-- gson -->
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.json</groupId>
+            <artifactId>json</artifactId>
+            <version>${json.version}</version>
         </dependency>
 
         <!-- Apache -->
