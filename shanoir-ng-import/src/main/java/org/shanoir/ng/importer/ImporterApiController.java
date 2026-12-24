@@ -332,7 +332,7 @@ public class ImporterApiController implements ImporterApi {
     }
 
     @Override
-    public ResponseEntity<ImportJobStatus> getImportJobStatus(String id) {
+    public ResponseEntity<ImportJobStatus> getImportJobStatus(String id) throws RestServiceException {
         if (id == null || id.isBlank()) {
             throw new RestServiceException(new ErrorModel(HttpStatus.BAD_REQUEST.value(),
                     "Request parameter 'id' must not be empty", null));

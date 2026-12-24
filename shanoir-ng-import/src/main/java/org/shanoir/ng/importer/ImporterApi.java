@@ -196,7 +196,7 @@ public interface ImporterApi {
     @GetMapping(value = "/status/{id}", produces = {"application/json"})
     @PreAuthorize("hasRole('ADMIN') or (hasAnyRole('EXPERT', 'USER') and @importSecurityService.hasRightOnOneStudy('CAN_IMPORT'))")
     ResponseEntity<ImportJobStatus> getImportJobStatus(
-            @Parameter(name = "id", required = true) @PathVariable("id") String id);
+            @Parameter(name = "id", required = true) @PathVariable("id") String id) throws RestServiceException;
 
     @Operation(summary = "Start analysis of EEG job", description = "Start analysis eeg job")
     @ApiResponses(value = {
