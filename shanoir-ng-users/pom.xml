@@ -22,7 +22,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.2</version>
+        <version>4.0.7</version>
         <relativePath />
     </parent>
 
@@ -36,10 +36,6 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>25</java.version>
-        <!-- Same Jackson versions in all the microservices (Jackson 3 also in shanoir-uploader).
-             Jackson 3 uses the jackson-annotations of Jackson 2, so both are set. -->
-        <jackson-bom.version>3.1.7</jackson-bom.version>
-        <jackson-2-bom.version>2.21.7</jackson-2-bom.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <checkstyle.header.file>${project.basedir}/../shanoir-ng-back/java-header</checkstyle.header.file>
         <checkstyle.config.file>${project.basedir}/../shanoir-ng-back/checkstyle.xml</checkstyle.config.file>
@@ -93,6 +89,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -112,12 +109,12 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
         <dependency>
             <groupId>org.shanoir-ng</groupId>
             <artifactId>shanoir-ng-ms-common-jackson3</artifactId>
-            <version>4.0.2</version>
+            <version>4.0.7</version>
         </dependency>
         <dependency>
             <groupId>org.shanoir-ng</groupId>
             <artifactId>shanoir-ng-study-rights-jackson3</artifactId>
-            <version>4.0.2</version>
+            <version>4.0.7</version>
         </dependency>
 
         <dependency>
@@ -199,6 +196,23 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                 </configuration>
             </plugin>
             <plugin>
+                <groupId>org.hibernate.orm</groupId>
+                <artifactId>hibernate-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>enhance</goal>
+                        </goals>
+                        <configuration>
+                            <enableLazyInitialization>true</enableLazyInitialization>
+                            <enableDirtyTracking>true</enableDirtyTracking>
+                            <enableAssociationManagement>true</enableAssociationManagement>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.graalvm.buildtools</groupId>
                 <artifactId>native-maven-plugin</artifactId>
             </plugin>
@@ -219,6 +233,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                         <env>
                             <BP_NATIVE_IMAGE>true</BP_NATIVE_IMAGE>
                             <BP_NATIVE_IMAGE_BUILD_ARGUMENTS>-H:+AddAllCharsets</BP_NATIVE_IMAGE_BUILD_ARGUMENTS>
+                            <BP_LOG_LEVEL>DEBUG</BP_LOG_LEVEL>
                         </env>
                     </image>
                 </configuration>
@@ -258,5 +273,34 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>ghcr</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <configuration>
+                            <image>
+                                <name>ghcr.io/${env.GHCR_USER}/shanoir-ng-users-native:temp</name>
+                                <publish>true</publish>
+                                <env>
+                                    <BP_OCI_SOURCE>https://github.com/${env.GHCR_USER}/shanoir-ng</BP_OCI_SOURCE>
+                                </env>
+                            </image>
+                            <docker>
+                                <publishRegistry>
+                                    <username>${env.GHCR_USER}</username>
+                                    <password>${env.CR_PAT}</password>
+                                </publishRegistry>
+                            </docker>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
 </project>

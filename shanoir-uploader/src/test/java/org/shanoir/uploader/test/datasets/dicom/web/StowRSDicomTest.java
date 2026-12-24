@@ -24,6 +24,10 @@ public class StowRSDicomTest extends AbstractTest {
 
     private static final Logger logger = LoggerFactory.getLogger(StowRSDicomTest.class);
 
+    private static final String DICOMSR = "DICOMSR.dcm";
+
+    private static final String ACR_PHANTOM_T1 = "acr_phantom_t1/";
+
     @Test
     public void postDicomSRToDicomWeb() throws Exception {
         Study study = createStudyAndCenterAndStudyCardAndAddMembers();
@@ -31,9 +35,9 @@ public class StowRSDicomTest extends AbstractTest {
         Examination examination = createExamination(study.getId(), subject.getId(),
                 study.getStudyCenterList().get(0).getCenter().getId());
         try {
-            URL resource = getClass().getClassLoader().getResource("DICOMSR.dcm");
+            URL resource = getClass().getClassLoader().getResource(DICOMSR);
             if (resource != null) {
-                File file = new File(resource.toURI());
+                File file = resourceAsFile(DICOMSR);
                 File newFile = new File(file.getParent(), "DICOMSR-modified.dcm");
                 newFile.createNewFile();
                 modifyAndCopyDicomFile(file, newFile, study.getId().toString(), subject.getName(),
@@ -52,9 +56,9 @@ public class StowRSDicomTest extends AbstractTest {
     public void postDICOMMRToDicomWeb() throws Exception {
         Study study = createStudyAndCenterAndStudyCardAndAddMembers();
         try {
-            URL resource = getClass().getClassLoader().getResource("acr_phantom_t1/");
+            URL resource = getClass().getClassLoader().getResource(ACR_PHANTOM_T1);
             if (resource != null) {
-                File sourceDir = new File(resource.toURI());
+                File sourceDir = resourceAsFile(ACR_PHANTOM_T1);
                 if (sourceDir.isDirectory()) {
                     File tempDir = generateStowRSDicom(study.getId().toString(), sourceDir);
                     if (tempDir != null) {

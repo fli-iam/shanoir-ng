@@ -80,7 +80,7 @@ import org.shanoir.uploader.utils.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class ImportTests extends AbstractTest {
@@ -130,9 +130,9 @@ public class ImportTests extends AbstractTest {
         logger.info("START testImportFromDicomZip..........................");
         logger.info("......................................................");
         try {
+            studyWithStudyCards = createStudyAndCenterAndStudyCardAndAddMembers();
             ImportJobBase importJob = uploadDicomZip(ACR_PHANTOM_T1_ZIP);
             logger.info("TempDirId: {}", importJob.getWorkFolder());
-            studyWithStudyCards = createStudyAndCenterAndStudyCardAndAddMembers();
             if (!importJob.getSeries().isEmpty()) {
                 selectAllSeriesForImport(importJob);
                 org.shanoir.uploader.model.rest.Subject subject = createSubject(importJob, studyWithStudyCards);
@@ -154,7 +154,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(ACR_PHANTOM_T1_DIR);
         Assertions.assertNotNull(resource, "Test resource folder " + ACR_PHANTOM_T1_DIR + " not found.");
-        File dicomSourceDir = new File(resource.toURI());
+        File dicomSourceDir = resourceAsFile(ACR_PHANTOM_T1_DIR);
 
         List<Patient> patients = ImportUtils.getPatientsFromDir(dicomSourceDir, true);
         Assertions.assertNotNull(patients);
@@ -222,9 +222,9 @@ public class ImportTests extends AbstractTest {
         logger.info("START testImportFromDicomZipNoStudyCard...............");
         logger.info("......................................................");
         try {
+            studyNoStudyCards = createStudyAndCenterWithoutStudyCard();
             ImportJobBase importJob = uploadDicomZip(ACR_PHANTOM_T1_ZIP);
             logger.info("TempDirId: {}", importJob.getWorkFolder());
-            studyNoStudyCards = createStudyAndCenterWithoutStudyCard();
             equipment = createEquipment(
                     studyNoStudyCards.getStudyCenterList().get(0).getCenter());
             Assertions.assertNotNull(equipment);
@@ -249,7 +249,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(ACR_PHANTOM_T1_DIR);
         Assertions.assertNotNull(resource, "Test resource folder " + ACR_PHANTOM_T1_DIR + " not found.");
-        File dicomSourceDir = new File(resource.toURI());
+        File dicomSourceDir = resourceAsFile(ACR_PHANTOM_T1_DIR);
 
         List<Patient> patients = ImportUtils.getPatientsFromDir(dicomSourceDir, true);
         Assertions.assertNotNull(patients);
@@ -317,7 +317,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(TEST_MULTIPLE_EXAM_ZIP);
         Assertions.assertNotNull(resource, "Test resource " + TEST_MULTIPLE_EXAM_ZIP + " not found.");
-        File file = new File(resource.toURI());
+        File file = resourceAsFile(TEST_MULTIPLE_EXAM_ZIP);
 
         StudyCard studyCard = studyWithStudyCards.getStudyCards().get(0);
         ImportJobBase importJob = userClient.uploadMultipleDicom(file,
@@ -349,7 +349,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(TEST_MULTIPLE_EXAM_ZIP);
         Assertions.assertNotNull(resource, "Test resource " + TEST_MULTIPLE_EXAM_ZIP + " not found.");
-        File file = new File(resource.toURI());
+        File file = resourceAsFile(TEST_MULTIPLE_EXAM_ZIP);
 
         Long centerId = studyNoStudyCards.getStudyCenterList().get(0).getCenter().getId();
         // studyCardId 0L: mirrors the SC_DISABLED / "no study card" policy of this
@@ -383,7 +383,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(TEST_EEG_ZIP);
         Assertions.assertNotNull(resource, "Test resource " + TEST_EEG_ZIP + " not found.");
-        File file = new File(resource.toURI());
+        File file = resourceAsFile(TEST_EEG_ZIP);
 
         // 1. Upload the EEG zip: server unzips it and returns a first, near-empty job.
         EegImportJob uploadedJob = userClient.uploadEEGZip(file);
@@ -428,7 +428,7 @@ public class ImportTests extends AbstractTest {
         logger.info("......................................................");
         URL resource = getClass().getClassLoader().getResource(TEST_BIDS_ZIP);
         Assertions.assertNotNull(resource, "Test resource " + TEST_BIDS_ZIP + " not found.");
-        File file = new File(resource.toURI());
+        File file = resourceAsFile(TEST_BIDS_ZIP);
 
         Long centerId = studyWithStudyCards.getStudyCards().get(0).getCenterId();
 
@@ -450,7 +450,7 @@ public class ImportTests extends AbstractTest {
 
         URL resource = getClass().getClassLoader().getResource(ACR_PHANTOM_T1_DIR);
         Assertions.assertNotNull(resource, "Test resource folder " + ACR_PHANTOM_T1_DIR + " not found.");
-        File dicomSourceDir = new File(resource.toURI());
+        File dicomSourceDir = resourceAsFile(ACR_PHANTOM_T1_DIR);
         Set<String[]> sopClassesAndTransferSyntaxes =
                 TestDicomServerSeeder.scanSopClassesAndTransferSyntaxes(dicomSourceDir);
 
@@ -699,7 +699,7 @@ public class ImportTests extends AbstractTest {
 
     private void startImportJobFromDicomZip(ImportJobBase importJob, org.shanoir.uploader.model.rest.Subject subjectREST,
             Examination examination, org.shanoir.uploader.model.rest.Study study)
-            throws JsonProcessingException, Exception {
+            throws JacksonException, Exception {
         importJob.setStudyId(study.getId());
         importJob.setStudyName(study.getName());
         StudyCard studyCard = study.getStudyCards().get(0);
@@ -730,7 +730,7 @@ public class ImportTests extends AbstractTest {
     private void startImportJobFromDicomZipNoStudyCard(ImportJobBase importJob,
             org.shanoir.uploader.model.rest.Subject subjectREST,
             Examination examination, org.shanoir.uploader.model.rest.Study study, Long acquisitionEquipmentId)
-            throws JsonProcessingException, Exception {
+            throws JacksonException, Exception {
         importJob.setStudyId(study.getId());
         importJob.setStudyName(study.getName());
         importJob.setStudyCardId(null);
@@ -803,17 +803,8 @@ public class ImportTests extends AbstractTest {
         }
     }
 
-    private ImportJobBase uploadDicomZip(final String fileName) {
-        try {
-            URL resource = getClass().getClassLoader().getResource(fileName);
-            if (resource != null) {
-                File file = new File(resource.toURI());
-                return userClient.uploadDicom(file);
-            }
-        } catch (Exception e) {
-            logger.error("Error while reading file: ", e);
-        }
-        return null;
+    private ImportJobBase uploadDicomZip(final String fileName) throws Exception {
+        return userClient.uploadDicom(resourceAsFile(fileName));
     }
 
     private void dumpImportJobJson(String importJobJson, String workFolder, String label) {
