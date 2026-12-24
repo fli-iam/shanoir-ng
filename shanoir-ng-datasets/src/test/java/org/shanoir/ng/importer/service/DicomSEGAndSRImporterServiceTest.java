@@ -193,7 +193,7 @@ public class DicomSEGAndSRImporterServiceTest {
     public void importDicomSEGAndSRAssignsUserIdWithCanAnnotateRight() throws Exception {
         wireSourceDatasetAndSegReferences();
         when(datasetSecurityService.hasRightOnStudy(STUDY_ID, StudyUserRight.CAN_ANNOTATE.name())).thenReturn(true);
-        when(datasetService.create(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(datasetService.createAnnotation(any())).thenAnswer(invocation -> invocation.getArgument(0));
         ArgumentCaptor<Dataset> datasetCaptor = ArgumentCaptor.forClass(Dataset.class);
         try (MockedStatic<KeycloakUtil> keycloakUtilMock = Mockito.mockStatic(KeycloakUtil.class)) {
             keycloakUtilMock.when(KeycloakUtil::getTokenUserName).thenReturn(USER_NAME);
@@ -201,7 +201,7 @@ public class DicomSEGAndSRImporterServiceTest {
             boolean result = dicomSEGAndSRImporterService.importDicomSEGAndSR(metaInformationAttributes, datasetAttributes, "SEG", true);
             assertTrue(result);
         }
-        verify(datasetService).create(datasetCaptor.capture());
+        verify(datasetService).createAnnotation(datasetCaptor.capture());
         // The annotator is recorded as the owner of the created annotation dataset
         assertEquals(USER_ID, datasetCaptor.getValue().getUserId());
     }
@@ -211,11 +211,11 @@ public class DicomSEGAndSRImporterServiceTest {
         wireSourceDatasetAndSegReferences();
         when(datasetSecurityService.hasRightOnStudy(STUDY_ID, StudyUserRight.CAN_ANNOTATE.name())).thenReturn(false);
         when(datasetSecurityService.hasRightOnStudy(STUDY_ID, StudyUserRight.CAN_IMPORT.name())).thenReturn(true);
-        when(datasetService.create(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(datasetService.createAnnotation(any())).thenAnswer(invocation -> invocation.getArgument(0));
         ArgumentCaptor<Dataset> datasetCaptor = ArgumentCaptor.forClass(Dataset.class);
         boolean result = dicomSEGAndSRImporterService.importDicomSEGAndSR(metaInformationAttributes, datasetAttributes, "SEG", true);
         assertTrue(result);
-        verify(datasetService).create(datasetCaptor.capture());
+        verify(datasetService).createAnnotation(datasetCaptor.capture());
         // A CAN_IMPORT-only import does not record an annotator
         assertNull(datasetCaptor.getValue().getUserId());
     }
@@ -226,11 +226,11 @@ public class DicomSEGAndSRImporterServiceTest {
         when(datasetSecurityService.hasRightOnStudy(STUDY_ID, StudyUserRight.CAN_ANNOTATE.name())).thenReturn(false);
         when(datasetSecurityService.hasRightOnStudy(STUDY_ID, StudyUserRight.CAN_IMPORT.name())).thenReturn(false);
         when(datasetSecurityService.hasRightOnStudy(STUDY_ID, StudyUserRight.CAN_ADMINISTRATE.name())).thenReturn(true);
-        when(datasetService.create(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(datasetService.createAnnotation(any())).thenAnswer(invocation -> invocation.getArgument(0));
         ArgumentCaptor<Dataset> datasetCaptor = ArgumentCaptor.forClass(Dataset.class);
         boolean result = dicomSEGAndSRImporterService.importDicomSEGAndSR(metaInformationAttributes, datasetAttributes, "SEG", true);
         assertTrue(result);
-        verify(datasetService).create(datasetCaptor.capture());
+        verify(datasetService).createAnnotation(datasetCaptor.capture());
         // A study-administrator import behaves like CAN_IMPORT: no annotator is recorded
         assertNull(datasetCaptor.getValue().getUserId());
     }
@@ -240,7 +240,7 @@ public class DicomSEGAndSRImporterServiceTest {
         wireSourceDatasetAndSegReferences();
         when(datasetSecurityService.hasRightOnStudy(STUDY_ID, StudyUserRight.CAN_ANNOTATE.name())).thenReturn(false);
         when(datasetSecurityService.hasRightOnStudy(STUDY_ID, StudyUserRight.CAN_IMPORT.name())).thenReturn(true);
-        lenient().when(datasetService.create(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        lenient().when(datasetService.createAnnotation(any())).thenAnswer(invocation -> invocation.getArgument(0));
         doThrow(new ShanoirException("PACS failure"))
                 .when(dicomImporterService).sendToPacs(metaInformationAttributes, datasetAttributes);
 

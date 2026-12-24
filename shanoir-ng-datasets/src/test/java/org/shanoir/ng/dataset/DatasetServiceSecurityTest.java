@@ -129,6 +129,7 @@ public class DatasetServiceSecurityTest {
         assertAccessDenied(service::findByIdWithProcessingAncestorsAndExaminationAndMetadata, ENTITY_ID);
         assertAccessDenied(service::findPage, PageRequest.of(0, 10));
         assertAccessDenied(service::create, mockDataset(null));
+        assertAccessDenied(service::createAnnotation, mockDataset(null));
         assertAccessDenied(service::update, mockDataset(1L));
         assertAccessDenied(service::deleteById, ENTITY_ID);
     }
@@ -141,6 +142,7 @@ public class DatasetServiceSecurityTest {
         testFindAll();
         testFindPage();
         testCreate();
+        testCreateAnnotation();
         testUpdate("ROLE_USER");
         testDelete("ROLE_USER");
     }
@@ -153,6 +155,7 @@ public class DatasetServiceSecurityTest {
         testFindAll();
         testFindPage();
         testCreate();
+        testCreateAnnotation();
         testUpdate("ROLE_EXPERT");
         testDelete("ROLE_EXPERT");
     }
@@ -163,6 +166,7 @@ public class DatasetServiceSecurityTest {
         assertAccessAuthorized(service::findByIdWithProcessingAncestorsAndExaminationAndMetadata, ENTITY_ID);
         assertAccessAuthorized(service::findPage, PageRequest.of(0, 10));
         assertAccessAuthorized(service::create, mockDataset(null));
+        assertAccessAuthorized(service::createAnnotation, mockDataset(null));
         assertAccessAuthorized(service::update, mockDataset(1L));
         assertAccessAuthorized(service::deleteById, ENTITY_ID);
     }
@@ -222,6 +226,32 @@ public class DatasetServiceSecurityTest {
         mrDs.getDatasetAcquisition().getExamination().setStudy(new Study());
         mrDs.getDatasetAcquisition().getExamination().getStudy().setId(3L);
         assertAccessDenied(service::create, mrDs);
+    }
+
+    private void testCreateAnnotation() throws ShanoirException {
+        //createAnnotation(Dataset)
+        MrDataset mrDs = mockDataset(null);
+        mrDs.getDatasetAcquisition().getExamination().setStudy(new Study());
+        mrDs.getDatasetAcquisition().getExamination().getStudy().setId(1L);
+        mrDs.getDatasetAcquisition().getExamination().setCenterId(1L);
+        given(rightsService.hasRightOnStudy(1L, "CAN_ANNOTATE")).willReturn(false);
+        given(rightsService.hasRightOnStudy(1L, "CAN_IMPORT")).willReturn(false);
+        assertAccessDenied(service::createAnnotation, mrDs);
+        // annotator without CAN_IMPORT
+        given(rightsService.hasRightOnStudy(1L, "CAN_ANNOTATE")).willReturn(true);
+        assertAccessAuthorized(service::createAnnotation, mrDs);
+        assertAccessDenied(service::create, mrDs);
+        given(rightsService.hasRightOnStudy(1L, "CAN_ANNOTATE")).willReturn(false);
+        given(rightsService.hasRightOnStudy(1L, "CAN_IMPORT")).willReturn(true);
+        assertAccessAuthorized(service::createAnnotation, mrDs);
+        given(rightsService.hasRightOnStudy(1L, "CAN_IMPORT")).willReturn(false);
+        given(rightsService.hasRightOnStudy(1L, "CAN_ANNOTATE")).willReturn(true);
+        mrDs.getDatasetAcquisition().getExamination().setCenterId(2L);
+        assertAccessDenied(service::createAnnotation, mrDs);
+        mrDs.getDatasetAcquisition().getExamination().setStudy(new Study());
+        mrDs.getDatasetAcquisition().getExamination().getStudy().setId(4L);
+        assertAccessDenied(service::createAnnotation, mrDs);
+        given(rightsService.hasRightOnStudy(1L, "CAN_ANNOTATE")).willReturn(false);
     }
 
     private void testUpdate(String role) throws ShanoirException {
