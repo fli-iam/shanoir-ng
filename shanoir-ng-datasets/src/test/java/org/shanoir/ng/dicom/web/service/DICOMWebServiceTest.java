@@ -15,10 +15,13 @@
 package org.shanoir.ng.dicom.web.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,8 +29,10 @@ import static org.mockito.Mockito.when;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
 import org.apache.hc.core5.http.ContentType;
@@ -43,6 +48,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.shanoir.ng.shared.exception.ShanoirException;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -175,6 +181,70 @@ class DICOMWebServiceTest {
         dicomWebService.findFrameOfStudyOfSerieOfInstance("1.2.3", "4.5.6", "7.8.9", "1", null);
 
         assertNull(executedRequest().getFirstHeader(HttpHeaders.ACCEPT));
+    }
+
+    private static final String REJECT_URL = SERVER_URL + "/1.2.3/reject/113001%5EDCM";
+
+    private void pacsAnswersToReject(int code, String reason, byte[] body) throws Exception {
+        CloseableHttpResponse response = mock(CloseableHttpResponse.class);
+        when(response.getCode()).thenReturn(code);
+        lenient().when(response.getReasonPhrase()).thenReturn(reason);
+        lenient().when(response.getEntity()).thenReturn(body == null ? null : new ByteArrayEntity(body, ContentType.TEXT_PLAIN));
+        when(httpClient.execute(any(HttpPost.class))).thenReturn(response);
+    }
+
+    @Test
+    void failedRejectReportsWhatThePacsAnswered() throws Exception {
+        // dcm4chee answers 500 with the cause in the body and logs nothing: the status line alone
+        // ("Internal Server Error") left an operator without any lead.
+        pacsAnswersToReject(500, "Internal Server Error",
+                "{\"errorMessage\":\"org.dcm4chee.arc.storage.StorageException: java.io.IOException: Pipe closed\"}"
+                        .getBytes(StandardCharsets.UTF_8));
+
+        ShanoirException e = assertThrows(ShanoirException.class,
+                () -> dicomWebService.rejectExaminationFromPacs("1.2.3"));
+
+        // the existing message is unchanged, what the PACS answered comes after it
+        assertTrue(e.getMessage().startsWith(
+                "500: Could not reject instance from PACS: Internal Server Error for rejectURL: " + REJECT_URL),
+                e.getMessage());
+        assertTrue(e.getMessage().endsWith(
+                " - response: {\"errorMessage\":\"org.dcm4chee.arc.storage.StorageException: java.io.IOException: Pipe closed\"}"),
+                e.getMessage());
+    }
+
+    @Test
+    void failedRejectKeepsTheMessageWhenThePacsAnswersNothing() throws Exception {
+        pacsAnswersToReject(500, "Internal Server Error", null);
+
+        ShanoirException e = assertThrows(ShanoirException.class,
+                () -> dicomWebService.rejectExaminationFromPacs("1.2.3"));
+
+        assertEquals("500: Could not reject instance from PACS: Internal Server Error for rejectURL: " + REJECT_URL,
+                e.getMessage());
+    }
+
+    @Test
+    void failedRejectKeepsOnlyTheStartOfALongAnswerOnOneLine() throws Exception {
+        String stackTrace = ("java.lang.IllegalStateException: boom\n\tat org.dcm4chee.Some.method(Some.java:1)\n").repeat(100);
+        pacsAnswersToReject(500, "Internal Server Error", stackTrace.getBytes(StandardCharsets.UTF_8));
+
+        ShanoirException e = assertThrows(ShanoirException.class,
+                () -> dicomWebService.rejectExaminationFromPacs("1.2.3"));
+
+        String answer = e.getMessage().substring(e.getMessage().indexOf(" - response: ") + " - response: ".length());
+        assertTrue(answer.startsWith("java.lang.IllegalStateException: boom at org.dcm4chee.Some.method(Some.java:1)"), answer);
+        assertTrue(answer.endsWith("..."), answer);
+        assertTrue(answer.length() <= 503, "kept " + answer.length() + " characters");
+        assertFalse(e.getMessage().contains("\n"), "the answer must stay on one log line");
+    }
+
+    @Test
+    void rejectOfAStudyThePacsDoesNotHoldIsNotAnError() throws Exception {
+        // nothing to reject: the examination can go on being deleted
+        pacsAnswersToReject(404, "Not Found", "{\"errorMessage\":\"No instances found for rejection.\"}".getBytes(StandardCharsets.UTF_8));
+
+        dicomWebService.rejectExaminationFromPacs("1.2.3");
     }
 
     private HttpGet executedRequest() throws Exception {
