@@ -314,7 +314,6 @@ public class SeriesInstanceUIDHandler {
         }
     }
 
-    @Transactional(readOnly = true)
     public String findSeriesInstanceUIDFromCacheOrDatabase(String acquisitionUID) {
         String seriesInstanceUID = virtualUIDToSeriesInstanceUIDCache.get(acquisitionUID);
         if (seriesInstanceUID == null) {
