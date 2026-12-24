@@ -17,6 +17,7 @@ package org.shanoir.ng.dataset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -75,6 +76,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 public class DatasetServiceSecurityTest {
 
     private static final long LOGGED_USER_ID = 2L;
+    private static final long OTHER_USER_ID = 3L;
     private static final String LOGGED_USER_USERNAME = "logged";
     private static final long ENTITY_ID = 1L;
 
@@ -165,6 +167,46 @@ public class DatasetServiceSecurityTest {
         assertAccessAuthorized(service::create, mockDataset(null));
         assertAccessAuthorized(service::update, mockDataset(1L));
         assertAccessAuthorized(service::deleteById, ENTITY_ID);
+    }
+
+    @Test
+    @WithMockKeycloakUser(id = LOGGED_USER_ID, username = LOGGED_USER_USERNAME, authorities = { "ROLE_USER" })
+    public void testFindByExaminationAsAnnotator() throws ShanoirException {
+        setExaminationAnnotationContext(StudyUserRight.CAN_ANNOTATE);
+        //findByExaminationId(Long)
+        assertThat(service.findByExaminationId(1L)).extracting(Dataset::getId).containsExactlyInAnyOrder(1L, 5L);
+        //findDatasetAndOutputByExaminationId(Long)
+        assertThat(service.findDatasetAndOutputByExaminationId(1L)).extracting(Dataset::getId).containsExactlyInAnyOrder(1L, 5L);
+    }
+
+    @Test
+    @WithMockKeycloakUser(id = LOGGED_USER_ID, username = LOGGED_USER_USERNAME, authorities = { "ROLE_USER" })
+    public void testFindByExaminationAsReviewer() throws ShanoirException {
+        setExaminationAnnotationContext(StudyUserRight.CAN_ANNOTATE_REVIEW);
+        //findByExaminationId(Long)
+        assertThat(service.findByExaminationId(1L)).extracting(Dataset::getId).containsExactlyInAnyOrder(1L, 5L, 6L);
+        //findDatasetAndOutputByExaminationId(Long)
+        assertThat(service.findDatasetAndOutputByExaminationId(1L)).extracting(Dataset::getId).containsExactlyInAnyOrder(1L, 5L, 6L);
+    }
+
+    @Test
+    @WithMockKeycloakUser(id = LOGGED_USER_ID, username = LOGGED_USER_USERNAME, authorities = { "ROLE_USER" })
+    public void testFindByExaminationAsStudyAdministrator() throws ShanoirException {
+        setExaminationAnnotationContext(StudyUserRight.CAN_ADMINISTRATE);
+        //findByExaminationId(Long)
+        assertThat(service.findByExaminationId(1L)).extracting(Dataset::getId).containsExactlyInAnyOrder(1L, 5L, 6L);
+        //findDatasetAndOutputByExaminationId(Long)
+        assertThat(service.findDatasetAndOutputByExaminationId(1L)).extracting(Dataset::getId).containsExactlyInAnyOrder(1L, 5L, 6L);
+    }
+
+    @Test
+    @WithMockKeycloakUser(id = LOGGED_USER_ID, username = LOGGED_USER_USERNAME, authorities = { "ROLE_ADMIN" })
+    public void testFindByExaminationAsAdmin() throws ShanoirException {
+        setExaminationAnnotationContext();
+        //findByExaminationId(Long)
+        assertThat(service.findByExaminationId(1L)).extracting(Dataset::getId).containsExactlyInAnyOrder(1L, 5L, 6L);
+        //findDatasetAndOutputByExaminationId(Long)
+        assertThat(service.findDatasetAndOutputByExaminationId(1L)).extracting(Dataset::getId).containsExactlyInAnyOrder(1L, 5L, 6L);
     }
 
 
@@ -328,6 +370,33 @@ public class DatasetServiceSecurityTest {
         study.setSubjectList(new ArrayList<>());
         study.setTags(new ArrayList<>());
         return study;
+    }
+
+    private void setExaminationAnnotationContext(StudyUserRight... rights) {
+        setCenterRightsContext();
+        // has CAN_SEE_ALL and the given rights on [study 1, center 1]
+        StudyUser su = new StudyUser();
+        su.setStudyId(1L);
+        List<StudyUserRight> studyUserRights = new ArrayList<>(List.of(StudyUserRight.CAN_SEE_ALL));
+        studyUserRights.addAll(Arrays.asList(rights));
+        su.setStudyUserRights(studyUserRights);
+        su.setCenterIds(Arrays.asList(new Long[]{1L}));
+        given(rightsService.getUserRights()).willReturn(new UserRights(Arrays.asList(su)));
+        // dataset 1 has no owner
+        Dataset noOwner = mockDataset(1L, 1L, 1L, 1L, 1L);
+        // dataset 5 is owned by the logged user
+        Dataset own = mockDataset(5L, 1L, 1L, 1L, 1L);
+        own.setUserId(LOGGED_USER_ID);
+        // dataset 6 is owned by another user
+        Dataset other = mockDataset(6L, 1L, 1L, 1L, 1L);
+        other.setUserId(OTHER_USER_ID);
+        // exam 1 holds datasets 1, 5 and 6
+        List<Dataset> datasets = List.of(noOwner, own, other);
+        List<Long> ids = List.of(1L, 5L, 6L);
+        given(datasetRepository.findByExaminationIdWithProcessingAncestorsAndExamination(1L)).willAnswer(i -> new ArrayList<>(datasets));
+        given(datasetRepository.findDatasetAndOutputByExaminationId(1L)).willReturn(ids);
+        given(datasetRepository.findByIdsWithProcessingAncestorsAndExamination(ids)).willAnswer(i -> new ArrayList<>(datasets));
+        given(datasetRepository.findByIdsWithProcessingAncestors(ids)).willReturn(datasets);
     }
 
     private void setCenterRightsContext() {
