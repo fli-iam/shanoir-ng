@@ -1505,7 +1505,7 @@ public class ShanoirUploaderServiceClient {
                             + apiResponseMessages.getOrDefault(code, "unknown status code") + ")");
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.error(e.getMessage(), e);
         } catch (Exception ioE) {
             LOG.error(ioE.getMessage(), ioE);
