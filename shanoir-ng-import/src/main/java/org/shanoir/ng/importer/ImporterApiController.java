@@ -332,7 +332,11 @@ public class ImporterApiController implements ImporterApi {
     }
 
     @Override
-    public ResponseEntity<ImportJobStatus> getImportJobStatus(@PathVariable("id") String id) {
+    public ResponseEntity<ImportJobStatus> getImportJobStatus(String id) {
+        if (id == null || id.isBlank()) {
+            throw new RestServiceException(new ErrorModel(HttpStatus.BAD_REQUEST.value(),
+                    "Request parameter 'id' must not be empty", null));
+        }
         ImportJobStatus status = importJobStatusService.getStatus(id);
         if (status == null) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
@@ -772,8 +776,7 @@ public class ImporterApiController implements ImporterApi {
      * @throws RestServiceException
      */
     @Override
-    public ResponseEntity<ByteArrayResource> getDicomImage(
-            @Parameter(name = "path", required = true) @RequestParam(value = "path", required = true) String path)
+    public ResponseEntity<ByteArrayResource> getDicomImage(String path)
             throws RestServiceException, IOException {
         if (path == null || path.isBlank()) {
             throw new RestServiceException(new ErrorModel(HttpStatus.BAD_REQUEST.value(),
