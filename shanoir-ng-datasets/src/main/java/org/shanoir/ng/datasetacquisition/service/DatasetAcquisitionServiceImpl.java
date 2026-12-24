@@ -376,11 +376,16 @@ public class DatasetAcquisitionServiceImpl implements DatasetAcquisitionService 
     @Override
     @Transactional
     public void deleteById(Long id, ShanoirEvent event) throws ShanoirException, SolrServerException, IOException, RestServiceException {
-        final DatasetAcquisition acquisition = repository.findByIdWithDatasets(id).orElse(null);
-        if (acquisition == null) {
-            throw new EntityNotFoundException("Cannot find entity with id = " + id);
-        }
+        final DatasetAcquisition acquisition = repository.findByIdsWithDatasetsAndCopies(id).orElseThrow(() -> new EntityNotFoundException(DatasetAcquisition.class, id));
 
+        // Do not delete entity if it is the source (or if it has copies). If getSourceId() is not null, it means it's a copy
+        if (!CollectionUtils.isEmpty(acquisition.getCopies())) {
+            throw new RestServiceException(
+                    new ErrorModel(
+                            HttpStatus.UNPROCESSABLE_ENTITY.value(),
+                            "This acquisition is linked to another acquisition that was copied."
+                    ));
+        }
         Map<String, String> eventProperties = new HashMap<>();
         eventProperties.put("progressMax", String.valueOf(acquisition.getDatasets().size()));
         event.setEventProperties(eventProperties);

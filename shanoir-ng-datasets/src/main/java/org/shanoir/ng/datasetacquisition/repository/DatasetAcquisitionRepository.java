@@ -119,6 +119,16 @@ public interface DatasetAcquisitionRepository extends PagingAndSortingRepository
     }
 
     @Transactional(readOnly = true)
+    default Optional<DatasetAcquisition> findByIdsWithDatasetsAndCopies(Long id) {
+        DatasetAcquisition acquisition = findByIdWithDatasets(id).orElse(null);
+        if  (acquisition == null) {
+            return null;
+        }
+        Hibernate.initialize(acquisition.getCopies());
+        return Optional.of(acquisition);
+    }
+
+    @Transactional(readOnly = true)
     default List<DatasetAcquisition> findByIdsWithDatasetExpressions(List<Long> ids) {
         List<DatasetAcquisition> acquisitions = findByIdsWithDatasets(ids);
         acquisitions.forEach(acq ->
