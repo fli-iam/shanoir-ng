@@ -22,6 +22,7 @@ import { UserService } from "../users/shared/user.service";
 import { DatasetService } from "../datasets/shared/dataset.service";
 import * as AppUtils from "../utils/app.utils";
 import { isDarkColor } from "../utils/app.utils";
+import { InstanceTagComponent } from '../shared/components/instance-tag/instance-tag.component';
 
 @Component({
     selector: 'app-welcome',
@@ -29,7 +30,7 @@ import { isDarkColor } from "../utils/app.utils";
     styleUrls: ['./welcome.component.css'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [SlicePipe, TitleCasePipe]
+    imports: [SlicePipe, TitleCasePipe, InstanceTagComponent]
 })
 export class WelcomeComponent implements OnInit {
 
@@ -307,7 +308,7 @@ export class WelcomeComponent implements OnInit {
         // get public studies
 		return this.studyService.getPublicStudiesData().then(studies => {
 			// sort by nbExaminations
-			this.publicStudies = studies?.sort((a, b) => {
+			this.publicStudies = (studies ?? []).sort((a, b) => {
 				// To order by dates :
 				// return new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
 				return (b.nbExaminations) - (a.nbExaminations);

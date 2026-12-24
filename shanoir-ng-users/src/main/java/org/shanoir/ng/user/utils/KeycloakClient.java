@@ -15,6 +15,9 @@
 package org.shanoir.ng.user.utils;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -22,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.shanoir.ng.role.model.Role;
 import org.shanoir.ng.role.repository.RoleRepository;
@@ -52,6 +57,16 @@ public class KeycloakClient {
      * Keycloak credential type stored once a user has registered an authenticator.
      */
     private static final String OTP_CREDENTIAL_TYPE = "otp";
+
+    /**
+     * Keycloak credential type of a user password.
+     */
+    private static final String PASSWORD_CREDENTIAL_TYPE = "password";
+
+    /**
+     * Realm password policy entry giving the number of days after which a password expires.
+     */
+    private static final Pattern PASSWORD_EXPIRATION_POLICY = Pattern.compile("forceExpiredPasswordChange\\((\\d+)\\)");
 
     /**
      * Page size used when listing all realm users.
@@ -148,7 +163,8 @@ public class KeycloakClient {
     /**
      * Enable Keycloak two-factor (TOTP) authentication for a user by adding the
      * {@code CONFIGURE_TOTP} required action. The user is then forced to register an
-     * authenticator at next login.
+     * authenticator at next login. Nothing is done if the user already has an OTP
+     * credential, otherwise every update of a 2FA user would force a new device registration.
      *
      * @param keycloakId
      *            the keycloak id of the user.
@@ -157,6 +173,9 @@ public class KeycloakClient {
     public void enableTotp(final String keycloakId) throws SecurityException {
         try {
             final String token = getAdminToken();
+            if (hasOtpCredential(keycloakId, token)) {
+                return;
+            }
             final Map<String, Object> userRepresentation = getUserRepresentation(keycloakId, token);
             final List<String> requiredActions = getRequiredActions(userRepresentation);
             if (!requiredActions.contains(CONFIGURE_TOTP_ACTION)) {
@@ -215,10 +234,8 @@ public class KeycloakClient {
     public boolean isTotpEnabled(final String keycloakId) throws SecurityException {
         try {
             final String token = getAdminToken();
-            for (Map<String, Object> credential : getCredentials(keycloakId, token)) {
-                if (OTP_CREDENTIAL_TYPE.equals(credential.get("type"))) {
-                    return true;
-                }
+            if (hasOtpCredential(keycloakId, token)) {
+                return true;
             }
             final Map<String, Object> userRepresentation = getUserRepresentation(keycloakId, token);
             return getRequiredActions(userRepresentation).contains(CONFIGURE_TOTP_ACTION);
@@ -277,6 +294,70 @@ public class KeycloakClient {
         } catch (Exception e) {
             throw new SecurityException("Could not list the users enabled status from Keycloak.", e);
         }
+    }
+
+    /**
+     * Compute the password expiration date of every enabled user of the realm: creation date
+     * of the password credential plus the days of the realm policy forceExpiredPasswordChange.
+     *
+     * @return a map of keycloak id to password expiration date, empty if the realm has no
+     *         password expiration policy.
+     * @throws SecurityException
+     */
+    public Map<String, LocalDate> getPasswordExpirationDates() throws SecurityException {
+        try {
+            final Map<String, LocalDate> expirationByKeycloakId = new HashMap<>();
+            final Integer expirationDays = getPasswordExpirationDays(getAdminToken());
+            if (expirationDays == null) {
+                return expirationByKeycloakId;
+            }
+            List<Map<String, Object>> page;
+            int first = 0;
+            do {
+                // To avoid token expiration
+                final String token = getAdminToken();
+                page = listUsers(first, USERS_PAGE_SIZE, token);
+                for (Map<String, Object> userRepresentation : page) {
+                    if (!Boolean.TRUE.equals(userRepresentation.get("enabled"))) {
+                        continue;
+                    }
+                    final String keycloakId = (String) userRepresentation.get("id");
+                    for (Map<String, Object> credential : getCredentials(keycloakId, token)) {
+                        if (PASSWORD_CREDENTIAL_TYPE.equals(credential.get("type"))
+                                && credential.get("createdDate") instanceof Number createdDate) {
+                            final LocalDate creationDate = Instant.ofEpochMilli(createdDate.longValue())
+                                    .atZone(ZoneId.systemDefault()).toLocalDate();
+                            expirationByKeycloakId.put(keycloakId, creationDate.plusDays(expirationDays));
+                        }
+                    }
+                }
+                first += page.size();
+            } while (page.size() == USERS_PAGE_SIZE);
+            return expirationByKeycloakId;
+        } catch (SecurityException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new SecurityException("Could not read the password expiration dates from Keycloak.", e);
+        }
+    }
+
+    /**
+     * Read the forceExpiredPasswordChange(days) entry of the users realm password policy.
+     *
+     * @return the number of days, or null if passwords never expire.
+     */
+    private Integer getPasswordExpirationDays(String token) {
+        Map<?, ?> realm = webClient.get()
+                .uri("/admin/realms/" + userRealm)
+                .headers(h -> h.setBearerAuth(token))
+                .retrieve()
+                .bodyToMono(Map.class)
+                .block(Duration.ofSeconds(10));
+        if (realm == null || realm.get("passwordPolicy") == null) {
+            return null;
+        }
+        Matcher matcher = PASSWORD_EXPIRATION_POLICY.matcher(realm.get("passwordPolicy").toString());
+        return matcher.find() ? Integer.valueOf(matcher.group(1)) : null;
     }
 
     /**
@@ -339,6 +420,15 @@ public class KeycloakClient {
                 .bodyToMono(List.class)
                 .block(Duration.ofSeconds(10));
         return response == null ? List.of() : (List<Map<String, Object>>) response;
+    }
+
+    private boolean hasOtpCredential(String keycloakId, String token) {
+        for (Map<String, Object> credential : getCredentials(keycloakId, token)) {
+            if (OTP_CREDENTIAL_TYPE.equals(credential.get("type"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void deleteCredential(String keycloakId, String credentialId, String token) {

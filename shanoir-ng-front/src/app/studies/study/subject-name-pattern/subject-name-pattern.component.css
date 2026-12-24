@@ -1,0 +1,32 @@
+/**
+ * Shanoir NG - Import, manage and share neuroimaging data
+ * Copyright (C) 2009-2019 Inria - https://www.inria.fr/
+ * Contact us on https://project.inria.fr/shanoir/
+ * 
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ * 
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
+ */
+
+/* checkbox lines: the checkbox centered on the text line, as in the General tab */
+.pattern-toggle { display: flex; align-items: center; min-height: 22px; line-height: 20px; }
+.pattern-use-checkbox { margin-left: 12px; display: inline-flex; align-items: center; }
+.pattern-fieldset { --pattern-info-width: 532px; }
+.pattern-info { max-width: var(--pattern-info-width); margin-top: 8px; }
+.pattern-info a { color: var(--color-a); text-decoration: underline; cursor: pointer; }
+
+.multi-value { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.one-value-row { display: flex; align-items: center; gap: 8px; }
+.one-value-row .pattern-separator-label { font-style: italic; }
+/* the alert ends at the right edge of the info frame above (its max width + its 2 x 15px padding) */
+.one-value-row.with-alert { width: calc(var(--pattern-info-width) + 30px); }
+.one-value-row .prefix-alert { width: auto; white-space: nowrap; margin-left: auto; }
+/* on the line of the "Use center index / prefix" checkbox */
+.center-index-alert { display: inline-block; width: auto; white-space: nowrap; margin: 0 0 0 16px; }
+
+/* errors returned by the server when the study was saved */
+.server-errors { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 6px 0; }

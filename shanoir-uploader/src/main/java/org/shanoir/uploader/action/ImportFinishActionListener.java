@@ -6,12 +6,14 @@ import java.awt.event.ActionListener;
 import java.io.File;
 import java.io.IOException;
 import java.util.Date;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import javax.swing.JButton;
 import javax.swing.JOptionPane;
@@ -34,6 +36,7 @@ import org.shanoir.uploader.model.rest.Subject;
 import org.shanoir.uploader.model.rest.SubjectType;
 import org.shanoir.uploader.utils.ImportUtils;
 import org.shanoir.uploader.utils.QualityUtils;
+import org.shanoir.uploader.utils.SubjectNamePatterns;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,10 +61,9 @@ public class ImportFinishActionListener implements ActionListener {
     
     private Subject subjectREST;
     
-    public ImportFinishActionListener(final MainWindow mainWindow, File importJobDir, Subject subjectREST) {
+    public ImportFinishActionListener(final MainWindow mainWindow, File importJobDir) {
         this.mainWindow = mainWindow;
         this.importJobDir = importJobDir;
-        this.subjectREST = subjectREST;
     }
 
     @Override
@@ -166,19 +168,15 @@ public class ImportFinishActionListener implements ActionListener {
          * or select an existing subject from the combo box. This is not possible for OFSEP profile.
          */
         boolean useExistingSubjectInStudy = false;
-        if (ShUpConfig.isModeSubjectNameManual()) {
-            // minimal length for subject common name is 1, same for subject study identifier
-            // if nothing is entered, use existing subject selected
-            if (mainWindow.importDialog.existingSubjectsCB.isEnabled()) {
-                subjectREST = (Subject) mainWindow.importDialog.existingSubjectsCB.getSelectedItem();
-                if (subjectREST != null) {
-                    logger.info("Existing subject used from server with ID: " + subjectREST.getId() + ", name: " + subjectREST.getName());
-                    useExistingSubjectInStudy = true;
-                } else {
-                    showErrorAndReset(startButton, folderKey,
-                            "shanoir.uploader.systemErrorDialog.error.subject.creation");
-                    return;
-                }
+        if (mainWindow.importDialog.existingSubjectsCB.isEnabled()) {
+            subjectREST = (Subject) mainWindow.importDialog.existingSubjectsCB.getSelectedItem();
+            if (subjectREST != null) {
+                logger.info("Existing subject used from server with ID: " + subjectREST.getId() + ", name: " + subjectREST.getName());
+                useExistingSubjectInStudy = true;
+            } else {
+                showErrorAndReset(startButton, folderKey,
+                        "shanoir.uploader.systemErrorDialog.error.subject.creation");
+                return;
             }
         }
 
@@ -186,6 +184,35 @@ public class ImportFinishActionListener implements ActionListener {
         if (!useExistingSubjectInStudy) {
             // Subject name: entered by the user in the GUI
             String subjectName = mainWindow.importDialog.subjectTextField.getText();
+
+            // When a NEW subject is about to be created from a name typed by the user, mirror the
+            // web import behavior: the name must respect the study's subject common name pattern (if
+            // any), and - when that pattern embeds per-center prefixes - it must carry the prefix
+            // of a center the user is allowed to act on. 
+            // Mass import from excel file has its own runner and is not affected.
+            logger.info("Subject name check: newSubject={}, manualNameMode={}, subjectName={}",
+                    subjectREST == null, ShUpConfig.isModeSubjectNameManual(), subjectName);
+            if (subjectREST == null && ShUpConfig.isModeSubjectNameManual()) {
+                logger.info("Subject name check: study [{}] subjectNamePattern = {}", study.getId(), study.getSubjectNamePattern());
+                List<Long> accessibleCenterIds = null;
+                if (SubjectNamePatterns.usesCenterIndex(study)) {
+                    try {
+                        // admins and members without center restriction get all the centers of the study
+                        accessibleCenterIds = ShUpOnloadConfig.getShanoirUploaderServiceClient()
+                                .findCentersByStudy(study.getId()).stream().map(Center::getId).collect(Collectors.toList());
+                    } catch (Exception e) {
+                        logger.warn("Could not fetch accessible centers for study {}, the center index rights are only "
+                                + "checked by the server.", study.getId(), e);
+                    }
+                }
+                String nameError = SubjectNamePatterns.checkName(study, subjectName, accessibleCenterIds);
+                if (nameError != null) {
+                    logger.info("Subject name check failed: {}", nameError);
+                    showErrorAndReset(startButton, folderKey, null, nameError);
+                    return;
+                }
+            }
+
             ImagedObjectCategory category = (ImagedObjectCategory) mainWindow.importDialog.subjectImageObjectCategoryCB.getSelectedItem();
             String languageHemDom = (String) mainWindow.importDialog.subjectLanguageHemisphericDominanceCB.getSelectedItem();
             String manualHemDom = (String) mainWindow.importDialog.subjectManualHemisphericDominanceCB.getSelectedItem();
@@ -197,8 +224,14 @@ public class ImportFinishActionListener implements ActionListener {
                     subjectType, useExistingSubjectInStudy, isPhysicallyInvolved, subjectStudyIdentifier,
                     study, equipment);
             if (subjectREST == null) {
-                showErrorAndReset(startButton, folderKey,
-                        "shanoir.uploader.systemErrorDialog.error.wsdl.subjectcreator.createSubjectFromShup");
+                // e.g. the subject name refused by the server: show its message
+                String serverMessage = ShUpOnloadConfig.getShanoirUploaderServiceClient().getSubjectCreationError();
+                if (serverMessage != null) {
+                    showErrorAndReset(startButton, folderKey, null, serverMessage);
+                } else {
+                    showErrorAndReset(startButton, folderKey,
+                            "shanoir.uploader.systemErrorDialog.error.wsdl.subjectcreator.createSubjectFromShup");
+                }
                 return;
             }
         }

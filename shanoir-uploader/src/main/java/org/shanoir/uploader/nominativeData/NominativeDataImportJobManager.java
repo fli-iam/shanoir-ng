@@ -15,18 +15,15 @@
 package org.shanoir.uploader.nominativeData;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
 import org.shanoir.ng.importer.model.ImportJobBase;
 import org.shanoir.uploader.ShUpConfig;
+import org.shanoir.uploader.utils.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 /**
  * This class manages NominativeDataImportJob.
@@ -41,8 +38,6 @@ public class NominativeDataImportJobManager {
      * Lock for synchronizing access to the import job file.
      */
     private static final Map<String, ReentrantLock> FILE_LOCKS = new ConcurrentHashMap<>();
-    
-    private static ObjectMapper objectMapper = new ObjectMapper();
 
     private File nominativeDataJobFile;
 
@@ -51,7 +46,6 @@ public class NominativeDataImportJobManager {
      * @param importFolderPath
      */
     public NominativeDataImportJobManager(final String importFolderPath) {
-        objectMapper.registerModule(new JavaTimeModule());
         this.nominativeDataJobFile = new File(
             importFolderPath
             + File.separatorChar
@@ -64,7 +58,6 @@ public class NominativeDataImportJobManager {
      * @param importJobFile
      */
     public NominativeDataImportJobManager(final File importJobFile) {
-        objectMapper.registerModule(new JavaTimeModule());
         this.nominativeDataJobFile = importJobFile;
         LOG.debug("ImportJobManager initialized with file: " + this.nominativeDataJobFile.getAbsolutePath());
     }
@@ -85,8 +78,8 @@ public class NominativeDataImportJobManager {
         ReentrantLock lock = getLock();
         lock.lock();
         try {
-            return objectMapper.readValue(this.nominativeDataJobFile, ImportJobBase.class);
-        } catch (IOException e) {
+            return Util.mapper.readValue(this.nominativeDataJobFile, ImportJobBase.class);
+        } catch (Exception e) {
             LOG.error("Error during import-job.json reading: {}", e.getMessage(), e);
             return null;
         } finally {
@@ -98,8 +91,8 @@ public class NominativeDataImportJobManager {
         ReentrantLock lock = getLock();
         lock.lock();
         try {
-            objectMapper.writerWithDefaultPrettyPrinter().writeValue(this.nominativeDataJobFile, importJob);
-        } catch (IOException e) {
+            Util.mapper.writerWithDefaultPrettyPrinter().writeValue(this.nominativeDataJobFile, importJob);
+        } catch (Exception e) {
             LOG.error("Error during import-job.json writing: {}", e.getMessage(), e);
         } finally {
             lock.unlock();

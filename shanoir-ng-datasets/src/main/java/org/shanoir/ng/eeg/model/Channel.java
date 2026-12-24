@@ -14,13 +14,18 @@
 
 package org.shanoir.ng.eeg.model;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+
+
 import org.shanoir.ng.dataset.modality.EegDataset;
+
+import java.io.Serial;
 import org.shanoir.ng.shared.hateoas.HalEntity;
 
 /**
@@ -63,6 +68,7 @@ public class Channel extends HalEntity {
     }
 
     /** Serial Version ID. */
+    @Serial
     private static final long serialVersionUID = 1L;
 
     /** Name of the channel. */
@@ -115,6 +121,7 @@ public class Channel extends HalEntity {
 
     }
 
+    @JsonCreator(mode = JsonCreator.Mode.DISABLED)
     public Channel(Channel other, EegDataset d) {
         this.name = other.getName();
         this.resolution = other.getResolution();

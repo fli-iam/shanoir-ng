@@ -22,10 +22,10 @@ import org.shanoir.ng.study.rights.command.StudyUserCommand;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.keyvalue.core.IterableConverter;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.stream.StreamSupport;
 
 @Service
 public class StudyUserUpdateService {
@@ -61,6 +61,7 @@ public class StudyUserUpdateService {
             existingSu.setReceiveNewImportReport(replacingSu.isReceiveNewImportReport());
             existingSu.setStudyUserRights(replacingSu.getStudyUserRights());
             existingSu.setConfirmed(replacingSu.isConfirmed());
+            existingSu.setExpirationDate(replacingSu.getExpirationDate());
             existingSu.setCenterIds(replacingSu.getCenterIds());
         }
 
@@ -80,7 +81,7 @@ public class StudyUserUpdateService {
             }
             studyUserRepository.saveAll(toBeCreated);
         }
-        int updateSize = IterableConverter.toList(toBeUpdatedDb).size();
+        long updateSize = StreamSupport.stream(toBeUpdatedDb.spliterator(), false).count();
         if (updateSize > 0) {
             LOG.debug("Updating {} study-user(s)", updateSize);
             studyUserRepository.saveAll(toBeUpdatedDb);

@@ -61,7 +61,7 @@ public class OtpInputSubmitActionListener implements ActionListener {
         }
 
         try {
-            AuthResult result = session.submitOtp(otpCode);
+            AuthResult result = session.submitOtp(otpCode, otpInputPanel.getSelectedOtpDeviceId());
             handleResult(result);
         } catch (Exception ex) {
             LOG.error("OTP submission error: {}", ex.getMessage(), ex);
@@ -79,6 +79,13 @@ public class OtpInputSubmitActionListener implements ActionListener {
                 "\n" + ShUpConfig.resourceBundle.getString("shanoir.uploader.startup.test.connection.success"));
             LOG.info("OTP verification succeeded.");
             sSC.setState(pacsConfigurationState);
+            sSC.nextState();
+        } else if (result.step == AuthStep.PASSWORD_EXPIRED) {
+            sSC.getShUpStartupDialog().updateStartupText(
+                "\n" + ShUpConfig.resourceBundle.getString("shanoir.uploader.startup.test.password.expired"));
+            LOG.info("Password expired after OTP verification.");
+            ShUpConfig.username = null;
+            sSC.setState(authenticationManualConfigurationState);
             sSC.nextState();
         } else {
             sSC.getShUpStartupDialog().updateStartupText(

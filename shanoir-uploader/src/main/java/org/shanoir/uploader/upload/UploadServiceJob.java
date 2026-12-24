@@ -49,9 +49,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonMappingException;
+import tools.jackson.databind.DatabindException;
 
 /**
  * The UploadServiceJob.
@@ -105,6 +103,10 @@ public class UploadServiceJob {
             if (importJobFile.exists()) {
                 NominativeDataImportJobManager importJobManager = new NominativeDataImportJobManager(importJobFile);
                 final ImportJobBase importJob = importJobManager.readImportJob();
+                if (importJob == null) {
+                    LOG.error("Folder skipped, import-job.json could not be read: " + folder.getAbsolutePath());
+                    continue;
+                }
                 final org.shanoir.ng.importer.model.UploadState uploadState = importJob.getUploadState();
                 // Avoid reading all files (a lot) in case of finished upload
                 if (!uploadState.equals(org.shanoir.ng.importer.model.UploadState.FINISHED)) {
@@ -248,8 +250,7 @@ public class UploadServiceJob {
      * testability reason as {@link #uploadFilesInParallel}.
      */
     public static void setImportJobIdAndStartImport(final ShanoirUploaderServiceClient client, String id,
-            ImportJobBase importJob) throws IOException, JsonParseException, JsonMappingException,
-            JsonProcessingException, Exception {
+            ImportJobBase importJob) throws IOException, DatabindException, Exception {
         importJob.setWorkFolder(id);
         importJob.setId(id);
         String importJobJson = Util.objectWriter.writeValueAsString(importJob);

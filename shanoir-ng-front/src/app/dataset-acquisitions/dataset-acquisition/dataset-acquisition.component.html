@@ -50,14 +50,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                         <li>
                             <label>Type</label>
                             <span class="right-col">
-                                @switch (mode) {
-                                    @case ('view') {
-                                        {{ datasetAcquisition.type }}
-                                    }
-                                    @default {
-                                        <select-box formControlName="type" [optionArr]="['Mr', 'Pet', 'Ct']"></select-box>
-                                    }
-                                }
+                                {{ datasetAcquisition.type }}
                             </span>
                         </li>
                         <li>
@@ -148,6 +141,9 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                                         @if (hasError('rank', ['pattern'])) {
                                             <label class="form-validation-alert" i18n>Only digits.</label>
                                         }
+                                        @if (hasError('rank', ['max'])) {
+                                            <label class="form-validation-alert" i18n>Value too large.</label>
+                                        }
                                     }
                                 }
                             </span>
@@ -155,14 +151,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                         <li>
                             <label>Acquisition start time</label>
                             <span class="right-col">
-                                @switch (mode) {
-                                    @case ('view') {
-                                        {{ datasetAcquisition.acquisitionStartTime | localDateFormatPipe: true }}
-                                    }
-                                    @default {
-                                        <input type="text" formControlName="acquisitionStartTime" />
-                                    }
-                                }
+                                {{ datasetAcquisition.acquisitionStartTime | localDateFormatPipe: true }}
                             </span>
                         </li>
                         <li>
@@ -187,6 +176,12 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                                     }
                                     @default {
                                         <input type="text" formControlName="sortingIndex" />
+                                        @if (hasError('sortingIndex', ['pattern'])) {
+                                            <label class="form-validation-alert" i18n>Only digits.</label>
+                                        }
+                                        @if (hasError('sortingIndex', ['max'])) {
+                                            <label class="form-validation-alert" i18n>Value too large.</label>
+                                        }
                                     }
                                 }
                             </span>
@@ -200,24 +195,30 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                                             @for (file of datasetAcquisition.extraDataFilePathList; track file) {
                                                 <li>
                                                     {{ getFileName(file) }}
-                                                    <button type="button" class="dl-button" (click)="downloadFile(file)">
-                                                        <i class="fas fa-download"></i>
-                                                    </button>
+                                                    @if (hasDownloadRight) {
+                                                        <button type="button" class="dl-button" (click)="downloadFile(file)">
+                                                            <i class="fas fa-download"></i>
+                                                        </button>
+                                                    }
                                                 </li>
                                             }
                                         </ul>
                                     }
                                     @default {
-                                        <input #input hidden multiple type="file" (change)="attachNewFile($event)" />
-                                        <button type="button" (click)="setFile()" class="left-icon">
-                                            <i class="fas fa-upload"></i>
-                                            Choose file
-                                        </button>
+                                        @if (mode == 'create' || canEditFiles) {
+                                            <input #input hidden multiple type="file" (change)="attachNewFile($event)" />
+                                            <button type="button" (click)="setFile()" class="left-icon">
+                                                <i class="fas fa-upload"></i>
+                                                Choose file
+                                            </button>
+                                        }
                                         <ul>
                                             @for (file of datasetAcquisition.extraDataFilePathList; track file) {
                                                 <li>
                                                     {{ getFileName(file) }}
-                                                    <button type="button" (click)="deleteFile(file)"><i class="fa-regular fa-trash-can"></i></button>
+                                                    @if (mode == 'create' || canEditFiles) {
+                                                        <button type="button" (click)="deleteFile(file)"><i class="fa-regular fa-trash-can"></i></button>
+                                                    }
                                                 </li>
                                             }
                                         </ul>

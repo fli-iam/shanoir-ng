@@ -103,6 +103,7 @@ public class LoginPanelActionListener implements ActionListener {
         } else if (result.step == AuthStep.OTP_REQUIRED) {
             LOG.info("OTP required for username: {}", username);
             ShUpConfig.username = username;
+            sSC.setPendingOtpDevices(result.otpDevices);
             sSC.setState(otpInputState);
             sSC.nextState();
 
@@ -112,6 +113,14 @@ public class LoginPanelActionListener implements ActionListener {
             sSC.setPendingQrCodeBytes(result.qrCodeBytes);
             sSC.setPendingTotpManualKey(result.totpManualKey);
             sSC.setState(otpSetupState);
+            sSC.nextState();
+
+        } else if (result.step == AuthStep.PASSWORD_EXPIRED) {
+            sSC.getShUpStartupDialog().updateStartupText(
+                "\n" + ShUpConfig.resourceBundle.getString("shanoir.uploader.startup.test.password.expired"));
+            LOG.info("Password expired for username: {}", username);
+            ShUpConfig.username = null;
+            sSC.setState(authenticationManualConfigurationState);
             sSC.nextState();
 
         } else {

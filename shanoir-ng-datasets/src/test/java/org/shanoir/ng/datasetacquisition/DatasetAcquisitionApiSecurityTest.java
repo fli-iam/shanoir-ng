@@ -39,15 +39,16 @@ import org.shanoir.ng.study.rights.StudyUserRightsRepository;
 import org.shanoir.ng.utils.ModelsUtil;
 import org.shanoir.ng.utils.Utils;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.util.Pair;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 
@@ -56,6 +57,8 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import org.shanoir.ng.study.rights.UserRights;
+import org.shanoir.ng.study.rights.ampq.RabbitMqStudyUserService;
+
 import static org.shanoir.ng.utils.assertion.AssertUtils.assertAccessAuthorized;
 import static org.shanoir.ng.utils.assertion.AssertUtils.assertAccessDenied;
 
@@ -76,23 +79,28 @@ public class DatasetAcquisitionApiSecurityTest {
     @Autowired
     private DatasetAcquisitionApi api;
 
-    @MockBean
+    @MockitoBean
     private StudyUserRightsRepository rightsRepository;
 
     private BindingResult mockBindingResult;
 
-    @MockBean
+    @MockitoBean
     private StudyRightsService rightsService;
 
-    @MockBean
+    @MockitoBean
     private ExaminationRepository examinationRepository;
 
-    @MockBean
+    @MockitoBean
     private StudyRepository studyRepository;
 
-    @MockBean
+    @MockitoBean
     private DatasetAcquisitionRepository datasetAcquisitionRepository;
 
+    @MockitoBean
+    private ConnectionFactory connectionFactory;
+
+    @MockitoBean
+    private RabbitMqStudyUserService rabbitMqStudyUserService;
 
     @BeforeEach
     public void setup() {
@@ -119,7 +127,7 @@ public class DatasetAcquisitionApiSecurityTest {
         assertAccessDenied(api::findByStudyCard, 1L);
         assertAccessDenied(api::findDatasetAcquisitions, PageRequest.of(0, 10));
         assertAccessDenied(api::createNewDatasetAcquisition, new ImportJob());
-        assertAccessDenied(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(1L), mockBindingResult);
+        assertAccessDenied(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(1L), mockBindingResult, null);
         assertAccessDenied(api::deleteDatasetAcquisition, 1L);
         assertAccessDenied(api::findEmptyDatasetAcquisitions, 1L);
         assertAccessDenied(api::deleteEmptyDatasetAcquisitions, 1L);
@@ -153,7 +161,9 @@ public class DatasetAcquisitionApiSecurityTest {
         //assertEquals(3, api.findDatasetAcquisitions(PageRequest.of(0, 10)).getBody().getTotalElements());
 
         assertAccessAuthorized(api::createNewDatasetAcquisition, new ImportJob());
-        assertAccessAuthorized(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(1L), mockBindingResult);
+        assertAccessAuthorized(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(1L), mockBindingResult, null);
+        // the path id must match the body id, for admins too
+        assertAccessDenied(api::updateDatasetAcquisition, 2L, mockDsAcqDTO(1L), mockBindingResult, null);
         assertAccessAuthorized(api::deleteDatasetAcquisition, 4L);
         assertAccessAuthorized(api::findEmptyDatasetAcquisitions, 1L);
         assertAccessAuthorized(api::deleteEmptyDatasetAcquisitions, 1L);
@@ -267,13 +277,17 @@ public class DatasetAcquisitionApiSecurityTest {
         given(rightsService.hasRightOnStudy(1L, "CAN_ADMINISTRATE")).willReturn(true);
         // updateDatasetAcquisition(Long, DatasetAcquisitionDTO, BindingResult)
         if ("ROLE_USER".equals(role)) {
-            assertAccessDenied(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(1L), mockBindingResult);
+            assertAccessDenied(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(1L), mockBindingResult, null);
+            // an importer may save the acquisition, but only its extra-data files are kept
+            given(rightsService.hasRightOnStudy(1L, "CAN_IMPORT")).willReturn(true);
+            assertAccessAuthorized(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(1L), mockBindingResult, null);
+            given(rightsService.hasRightOnStudy(1L, "CAN_IMPORT")).willReturn(false);
         } else if ("ROLE_EXPERT".equals(role)) {
-            assertAccessAuthorized(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(1L), mockBindingResult);
+            assertAccessAuthorized(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(1L), mockBindingResult, null);
         }
-        assertAccessDenied(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(2L), mockBindingResult);
-        assertAccessDenied(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(3L), mockBindingResult);
-        assertAccessDenied(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(4L), mockBindingResult);
+        assertAccessDenied(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(2L), mockBindingResult, null);
+        assertAccessDenied(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(3L), mockBindingResult, null);
+        assertAccessDenied(api::updateDatasetAcquisition, 1L, mockDsAcqDTO(4L), mockBindingResult, null);
     }
 
 
@@ -309,6 +323,7 @@ public class DatasetAcquisitionApiSecurityTest {
         dto.setId(id);
         dto.setAcquisitionEquipmentId(1L);
         dto.setExamination(new ExaminationDTO());
+        dto.getExamination().setId(id);
         dto.getExamination().setStudyId(1L);
         dto.getExamination().setCenterId(1L);
         dto.setRank(1);

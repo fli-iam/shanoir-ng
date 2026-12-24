@@ -14,34 +14,49 @@
 
 package org.shanoir.ng.configuration;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.shanoir.ng.bids.service.BIDSService;
+import org.shanoir.ng.dataset.repository.DatasetRepository;
+import org.shanoir.ng.dataset.security.DatasetSecurityService;
+import org.shanoir.ng.dataset.service.CsvCopyService;
+import org.shanoir.ng.dataset.service.DatasetCopyService;
 import org.shanoir.ng.examination.model.Examination;
 import org.shanoir.ng.examination.repository.ExaminationRepository;
 import org.shanoir.ng.examination.service.ExaminationService;
+import org.shanoir.ng.importer.service.ImporterMailService;
+import org.shanoir.ng.shared.dataset.RelatedDataset;
+import org.shanoir.ng.shared.dto.ParticipantsTsvRequestDTO;
 import org.shanoir.ng.shared.event.ShanoirEvent;
 import org.shanoir.ng.shared.event.ShanoirEventService;
 import org.shanoir.ng.shared.event.ShanoirEventType;
@@ -49,11 +64,14 @@ import org.shanoir.ng.shared.model.Study;
 import org.shanoir.ng.shared.model.Subject;
 import org.shanoir.ng.shared.repository.StudyRepository;
 import org.shanoir.ng.shared.service.SubjectService;
+import org.shanoir.ng.solr.service.SolrService;
 import org.shanoir.ng.studycard.repository.QualityCardRepository;
 import org.shanoir.ng.studycard.repository.StudyCardRepository;
 import org.shanoir.ng.utils.KeycloakUtil;
+import org.springframework.security.core.context.SecurityContextHolder;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Checks asynchronous deletion cascades received over RabbitMQ (subject / study deletion):
@@ -93,10 +111,46 @@ class RabbitMQDatasetsServiceTest {
     private QualityCardRepository qualityCardRepository;
 
     @Mock
-    private ObjectMapper objectMapper;
+    private JsonMapper mapper;
+
+    @Mock
+    private DatasetSecurityService securityService;
+
+    @Mock
+    private DatasetRepository datasetRepository;
+
+    @Mock
+    private DatasetCopyService datasetCopyService;
+
+    @Mock
+    private CsvCopyService csvCopyService;
+
+    @Mock
+    private SolrService solrService;
+
+    @Mock
+    private ImporterMailService importerMailService;
 
     @InjectMocks
     private RabbitMQDatasetsService rabbitMQDatasetsService;
+
+    /**
+     * The listeners under test set a ROLE_ADMIN security context on the calling
+     * thread and never clear it. Clear it so it does not leak into later tests.
+     */
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void subjectHasCopiedDataAnswersFromExaminationCopies() {
+        when(examinationRepository.existsCopyOfSubjectExaminations(10L)).thenReturn(true);
+        when(examinationRepository.existsCopyOfSubjectExaminations(11L)).thenReturn(false);
+
+        assertTrue(rabbitMQDatasetsService.subjectHasCopiedData(10L));
+        assertFalse(rabbitMQDatasetsService.subjectHasCopiedData(11L));
+    }
 
     @Test
     void deleteSubjectForwardsReceivedEventAndAttributesCascadeToRequestingUser() throws Exception {
@@ -109,7 +163,7 @@ class RabbitMQDatasetsServiceTest {
                 0f,
                 STUDY_ID);
 
-        when(objectMapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
+        when(mapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
         when(subjectService.findById(SUBJECT_ID)).thenReturn(Optional.empty());
 
         Study study = new Study();
@@ -129,7 +183,7 @@ class RabbitMQDatasetsServiceTest {
             return null;
         }).when(examinationService).deleteById(eq(EXAM_ID), eq(event));
 
-        rabbitMQDatasetsService.deleteSubject("{\"irrelevant\":\"payload, objectMapper.readValue() is mocked\"}");
+        rabbitMQDatasetsService.deleteSubject("{\"irrelevant\":\"payload, mapper.readValue() is mocked\"}");
 
         // The event received from ms-studies must be forwarded as-is, not dropped as null, so the
         // cascaded examination deletion can still publish its own trail of events.
@@ -150,7 +204,7 @@ class RabbitMQDatasetsServiceTest {
                 0f,
                 STUDY_ID);
 
-        when(objectMapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
+        when(mapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
 
         Examination exam = new Examination();
         exam.setId(EXAM_ID);
@@ -162,7 +216,7 @@ class RabbitMQDatasetsServiceTest {
             return null;
         }).when(examinationService).deleteById(eq(EXAM_ID), eq(event));
 
-        rabbitMQDatasetsService.deleteStudy("{\"irrelevant\":\"payload, objectMapper.readValue() is mocked\"}");
+        rabbitMQDatasetsService.deleteStudy("{\"irrelevant\":\"payload, mapper.readValue() is mocked\"}");
 
         verify(examinationService).deleteById(EXAM_ID, event);
         assertEquals(REQUESTING_USER_ID, userIdSeenDuringCascade.get());
@@ -173,7 +227,7 @@ class RabbitMQDatasetsServiceTest {
         ShanoirEvent event = deleteSubjectEvent();
         Subject subject = new Subject(SUBJECT_ID, "phantom");
 
-        when(objectMapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
+        when(mapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
         when(subjectService.findById(SUBJECT_ID)).thenReturn(Optional.of(subject));
         when(examinationRepository.findBySubjectId(SUBJECT_ID)).thenReturn(new ArrayList<>(List.of(examination(EXAM_ID))));
         when(studyRepository.findAllById(any())).thenReturn(Collections.emptyList());
@@ -190,7 +244,7 @@ class RabbitMQDatasetsServiceTest {
     void deleteSubjectReportsExaminationErrorAndStillAttemptsSubjectRemoval() throws Exception {
         ShanoirEvent event = deleteSubjectEvent();
 
-        when(objectMapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
+        when(mapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
         when(subjectService.findById(SUBJECT_ID)).thenReturn(Optional.of(new Subject(SUBJECT_ID, "phantom")));
         when(examinationRepository.findBySubjectId(SUBJECT_ID)).thenReturn(new ArrayList<>(List.of(examination(EXAM_ID))));
         when(studyRepository.findAllById(any())).thenReturn(Collections.emptyList());
@@ -207,7 +261,7 @@ class RabbitMQDatasetsServiceTest {
     void deleteSubjectReportsSubjectErrorWhenExaminationsAreDeletedButSubjectRemains() throws Exception {
         ShanoirEvent event = deleteSubjectEvent();
 
-        when(objectMapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
+        when(mapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
         when(subjectService.findById(SUBJECT_ID)).thenReturn(Optional.of(new Subject(SUBJECT_ID, "phantom")));
         when(examinationRepository.findBySubjectId(SUBJECT_ID)).thenReturn(new ArrayList<>(List.of(examination(EXAM_ID))));
         when(studyRepository.findAllById(any())).thenReturn(Collections.emptyList());
@@ -239,6 +293,95 @@ class RabbitMQDatasetsServiceTest {
         exam.setId(id);
         exam.setStudy(study);
         return exam;
+    }
+
+    @Test
+    void firstExaminationDatesAreSentAsAParticipantsTsvRequest() throws Exception {
+        Map<Long, LocalDate> dates = Map.of(SUBJECT_ID, LocalDate.of(2020, 1, 31));
+        when(examinationRepository.findFirstExaminationDatesByStudyId(STUDY_ID)).thenReturn(dates);
+        when(mapper.writeValueAsString(any(ParticipantsTsvRequestDTO.class))).thenReturn("{json}");
+
+        assertEquals("{json}", rabbitMQDatasetsService.findFirstExaminationDates(STUDY_ID));
+
+        ArgumentCaptor<ParticipantsTsvRequestDTO> sent = ArgumentCaptor.forClass(ParticipantsTsvRequestDTO.class);
+        verify(mapper).writeValueAsString(sent.capture());
+        assertEquals(STUDY_ID, sent.getValue().getStudyId());
+        assertEquals(dates, sent.getValue().getFirstExaminationDates());
+    }
+
+    @Test
+    void firstExaminationDatesThatCannotBeWrittenReplyNull() throws Exception {
+        when(examinationRepository.findFirstExaminationDatesByStudyId(STUDY_ID)).thenReturn(Map.of());
+        when(mapper.writeValueAsString(any(ParticipantsTsvRequestDTO.class)))
+                .thenThrow(new JacksonException("broken") { });
+
+        assertNull(rabbitMQDatasetsService.findFirstExaminationDates(STUDY_ID));
+    }
+
+    @Test
+    void copyDatasetsToStudySendsOneMailForTheCopiedDatasets() throws Exception {
+        // GIVEN two datasets to copy, both landing in the same new examination
+        givenCopyRequest(List.of(1L, 2L));
+        when(datasetRepository.existsBySourceIdAndStudyId(any(), eq(STUDY_ID))).thenReturn(0);
+        DatasetCopyService.DatasetCopyResult first = copyResult(501L);
+        DatasetCopyService.DatasetCopyResult second = copyResult(502L);
+        when(datasetCopyService.moveDataset(eq(1L), eq(STUDY_ID), any(), any(), any(), eq(REQUESTING_USER_ID))).thenReturn(first);
+        when(datasetCopyService.moveDataset(eq(2L), eq(STUDY_ID), any(), any(), any(), eq(REQUESTING_USER_ID))).thenReturn(second);
+
+        // WHEN the copy runs
+        rabbitMQDatasetsService.copyDatasetsToStudy("{}");
+
+        // THEN the target study members are notified once, for both datasets and their examination
+        verify(importerMailService).sendDatasetsCopiedEmail(STUDY_ID, 2, List.of(EXAM_ID), REQUESTING_USER_ID);
+    }
+
+    @Test
+    void copyDatasetsToStudyDoesNotSendMailWhenNothingWasCopied() throws Exception {
+        // GIVEN a dataset already existing in the target study
+        givenCopyRequest(List.of(1L));
+        when(datasetRepository.existsBySourceIdAndStudyId(1L, STUDY_ID)).thenReturn(1);
+
+        rabbitMQDatasetsService.copyDatasetsToStudy("{}");
+
+        verify(importerMailService, never()).sendDatasetsCopiedEmail(any(), any(Integer.class), any(), any());
+    }
+
+    @Test
+    void copyDatasetsToStudyStillSucceedsWhenMailFails() throws Exception {
+        // GIVEN a copy whose notification fails
+        givenCopyRequest(List.of(1L));
+        when(datasetRepository.existsBySourceIdAndStudyId(1L, STUDY_ID)).thenReturn(0);
+        DatasetCopyService.DatasetCopyResult result = copyResult(501L);
+        when(datasetCopyService.moveDataset(eq(1L), eq(STUDY_ID), any(), any(), any(), eq(REQUESTING_USER_ID))).thenReturn(result);
+        doThrow(new RuntimeException("rabbit down")).when(importerMailService)
+                .sendDatasetsCopiedEmail(any(), any(Integer.class), any(), any());
+
+        // WHEN the copy runs, THEN no exception escapes and the datasets are still indexed
+        rabbitMQDatasetsService.copyDatasetsToStudy("{}");
+
+        verify(solrService).indexDatasets(List.of(501L));
+    }
+
+    private void givenCopyRequest(List<Long> datasetIds) throws Exception {
+        RelatedDataset dto = new RelatedDataset();
+        dto.setStudyId(STUDY_ID);
+        dto.setDatasetIds(new ArrayList<>(datasetIds));
+        dto.setUserId(REQUESTING_USER_ID);
+        dto.setUserRole(KeycloakUtil.UserRole.USER);
+        dto.setEventId(7L);
+        when(mapper.readValue(anyString(), eq(RelatedDataset.class))).thenReturn(dto);
+        when(mapper.writeValueAsString(any())).thenReturn("{}");
+        when(securityService.checkDatasetRelatedDatasets(any(), eq(REQUESTING_USER_ID), eq(KeycloakUtil.UserRole.USER))).thenReturn(true);
+    }
+
+    private DatasetCopyService.DatasetCopyResult copyResult(Long newDatasetId) {
+        DatasetCopyService.DatasetCopyResult result = mock(DatasetCopyService.DatasetCopyResult.class);
+        when(result.getNewDsId()).thenReturn(newDatasetId);
+        when(result.getExaminationId()).thenReturn(EXAM_ID);
+        when(result.getCenterId()).thenReturn(1L);
+        when(result.getSubjectId()).thenReturn(SUBJECT_ID);
+        when(result.getCountSuccess()).thenReturn(1);
+        return result;
     }
 
 }

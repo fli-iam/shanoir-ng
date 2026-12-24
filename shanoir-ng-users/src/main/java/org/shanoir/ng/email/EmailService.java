@@ -21,7 +21,9 @@ import org.shanoir.ng.accessrequest.model.AccessRequest;
 import org.shanoir.ng.shared.core.model.IdName;
 import org.shanoir.ng.shared.email.DuaDraftWrapper;
 import org.shanoir.ng.shared.email.EmailDatasetImportFailed;
+import org.shanoir.ng.shared.email.EmailDatasetsCopied;
 import org.shanoir.ng.shared.email.EmailDatasetsImported;
+import org.shanoir.ng.shared.email.EmailExtraDataAdded;
 import org.shanoir.ng.shared.email.EmailStudy;
 import org.shanoir.ng.shared.email.EmailStudyUsersAdded;
 import org.shanoir.ng.shared.email.StudyInvitationEmail;
@@ -135,6 +137,19 @@ public interface EmailService {
     void notifyStudyManagerDataImported(EmailDatasetsImported generatedMail);
 
     /**
+     * This method notifies the study members that extra data files were added
+     * to an examination or a dataset acquisition of the study.
+     * @param generatedMail: The object containing all the mail informations
+     */
+    void notifyStudyMembersExtraDataAdded(EmailExtraDataAdded generatedMail);
+
+    /**
+     * This method notifies the study members that datasets were copied into the study.
+     * @param generatedMail: The object containing all the mail informations
+     */
+    void notifyStudyMembersDatasetsCopied(EmailDatasetsCopied generatedMail);
+
+    /**
      * This method notifies a study manager that one ore more new members, StudyUsers,
      * have been added to his study.
      *
@@ -177,6 +192,16 @@ public interface EmailService {
     void notifyUserAccessRequestExtensionRefused(User user, IdName study);
 
     void notifyAdminsAccessRequestExtensionRequest(IdName user, IdName study, LocalDate extensionDate);
+
+    /**
+     * Send an email to user if its password expires in 1 month
+     *
+     * @param user user.
+     * @param expirationDate expiration date of password.
+     * @throws MailException
+     */
+    void notifyUserPasswordRequiresUpdate(User user, LocalDate expirationDate) throws MailException;
+
     /**
      * Send an announcement to each of the given users as an individual email.
      * A failure on one recipient is logged and does not prevent sending to the

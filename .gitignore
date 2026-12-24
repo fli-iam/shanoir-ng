@@ -49,7 +49,7 @@ shanoir-ng-front/.angular
 .attach_pid*
 .env.bak
 /docker-compose/nginx/webapp/
-/docker-compose/*/shanoir-ng-*.jar
+/docker-compose/*/shanoir-*.jar
 /tmp
 shanoir-ng-tests/tests/.Python
 shanoir-ng-tests/tests/include/
@@ -62,3 +62,16 @@ shanoir-ng-tests/tests/pip-selfcheck.json
 /docker-compose/vip/
 /docker-compose/Dockerfile.vip
 docker-compose-vip.yml
+
+# Playwright
+node_modules/
+playwright/.env
+playwright/node_modules/
+test-results/
+playwright/test-results/
+playwright-report/
+playwright/playwright-report/
+playwright/blob-report/
+playwright/playwright/.cache/
+playwright/playwright/.auth/
+

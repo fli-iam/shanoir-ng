@@ -16,15 +16,15 @@ import { ChangeDetectionStrategy, Component, ElementRef, ViewChild } from '@angu
 import { UntypedFormGroup, ValidationErrors, Validators, FormsModule, ReactiveFormsModule, AbstractControl, ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { TaskState } from '@app/async-tasks/task.model';
-import { DUAAssistantComponent } from '@app/dua/dua-assistant.component';
-import { EntityService } from '@app/shared/components/entity/entity.abstract.service';
-import { MassDownloadService } from '@app/shared/mass-download/mass-download.service';
-import { Tag } from '@app/tags/tag.model';
-import { AccessRequest } from '@app/users/access-request/access-request.model';
-import { AccessRequestService } from '@app/users/access-request/access-request.service';
-import { ExecutionTemplateListComponent } from "@app/vip/execution-template/execution-template-list.component";
-
+import { TaskState } from '../../async-tasks/task.model';
+import { DUAAssistantComponent } from '../../dua/dua-assistant.component';
+import { EntityService } from '../../shared/components/entity/entity.abstract.service';
+import { MassDownloadService } from '../../shared/mass-download/mass-download.service';
+import { Tag } from '../../tags/tag.model';
+import { AccessRequest } from '../../users/access-request/access-request.model';
+import { AccessRequestService } from '../../users/access-request/access-request.service';
+import { ExecutionTemplateListComponent } from "../../vip/execution-template/execution-template-list.component";
+import { StudyStatisticsComponent } from "../../study-statistics/study-statistics.component";
 import { Center } from '../../centers/shared/center.model';
 import { CenterService } from '../../centers/shared/center.service';
 import { DatasetExpressionFormat } from "../../enum/dataset-expression-format.enum";
@@ -45,6 +45,8 @@ import { Subject } from '../../subjects/shared/subject.model';
 import { SubjectService } from '../../subjects/shared/subject.service';
 import { User } from '../../users/shared/user.model';
 import { UserService } from '../../users/shared/user.service';
+import { centerIndexes, firstNamePrefix, isSubjectNamePatternEnabled, nonBlankCustomPrefixes, SubjectNameConfig, usesCenterIndex }
+    from '../shared/subject-name-config.model';
 import { capitalsAndUnderscoresToDisplayable, isDarkColor } from '../../utils/app.utils';
 import { SuperPromise } from "../../utils/super-promise";
 import { StudyCenter } from '../shared/study-center.model';
@@ -66,6 +68,7 @@ import { LocalDateFormatPipe } from "../../shared/localLanguage/localDateFormat.
 import { SizePipe } from "../../shared/utils/size.pipe";
 import { DaysLeftPipe } from "../../shared/localLanguage/daysLeft.pipe";
 
+import { SubjectNamePatternComponent } from './subject-name-pattern/subject-name-pattern.component';
 import { Selection } from './tree.service';
 import { CopyFromCsvComponent } from "./copy-csv.component";
 
@@ -75,7 +78,7 @@ import { CopyFromCsvComponent } from "./copy-csv.component";
     styleUrls: ['study.component.css'],
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [NgClass, FormsModule, ReactiveFormsModule, FormFooterComponent, RouterLink, DatepickerComponent, SelectBoxComponent, CheckboxComponent, TooltipComponent, LoadingBarComponent, TagCreatorComponent, TableComponent, StudyUserListComponent, QualityControlComponent,
-        BidsTreeComponent, StudyHistoryComponent, KeyValuePipe, LocalDateFormatPipe, DaysLeftPipe, SizePipe, CopyFromCsvComponent, ExecutionTemplateListComponent, StudyEmailMembersComponent]
+        BidsTreeComponent, StudyHistoryComponent, KeyValuePipe, LocalDateFormatPipe, DaysLeftPipe, SizePipe, CopyFromCsvComponent, ExecutionTemplateListComponent, StudyEmailMembersComponent, StudyStatisticsComponent, SubjectNamePatternComponent]
 })
 
 export class StudyComponent extends EntityComponent<Study> {
@@ -106,6 +109,56 @@ export class StudyComponent extends EntityComponent<Study> {
     protected userExpiration: Date;
     protected userExpirationColor: string;
     public openPrefix: boolean = false;
+    /** Errors of the subject name pattern returned by the server when the study was saved. */
+    protected subjectNameConfigServerErrors: string[] = [];
+    /** "Use subject common name pattern" checked, saved or not. */
+    get useSubjectNamePattern(): boolean {
+        return isSubjectNamePatternEnabled(this.study?.subjectNameConfig);
+    }
+
+    /** "Use center index / prefix" checked as well, saved or not. */
+    get useCenterPrefix(): boolean {
+        return this.useSubjectNamePattern && !!this.study.subjectNameConfig.useCenterPrefix;
+    }
+
+    /** Beginning of the subject names shown before the center index in the Centers tab, e.g. "STUDY-". */
+    get centerIndexNamePrefix(): string {
+        const config: SubjectNameConfig = this.study?.subjectNameConfig;
+        if (!config) return '';
+        const prefix: string = firstNamePrefix(config, this.study.name) ?? (config.prefixType == 'CUSTOM' ? 'CustomPrefix' : 'StudyName');
+        return prefix + config.separator;
+    }
+
+    /**
+     * The subject name pattern block edits study.subjectNameConfig in place: the form control has
+     * to be updated and marked dirty by hand, otherwise the Update button stays disabled.
+     */
+    onSubjectNameConfigChange(config: SubjectNameConfig) {
+        this.study.subjectNameConfig = config;
+        this.subjectNameConfigServerErrors = [];
+        const control = this.form?.get('subjectNameConfig');
+        if (control) {
+            control.setValue(config);
+            control.markAsDirty();
+            control.updateValueAndValidity();
+        }
+        // whether a center index is needed depends on the config
+        this.form?.get('studyCenterList')?.updateValueAndValidity();
+    }
+
+    /** Messages of the errors of a field returned by the server with a 422 when the study was saved. */
+    private fieldErrorMessages(field: string): string[] {
+        const errors: { message?: string, code?: string }[] = this.saveError?.details?.fieldErrors?.[field] ?? [];
+        return errors.map(error => error.message || error.code).filter(message => !!message);
+    }
+
+    private subjectNameConfigValidator = (control: AbstractControl): ValidationErrors | null => {
+        const config: SubjectNameConfig = control.value;
+        if (isSubjectNamePatternEnabled(config) && config.prefixType == 'CUSTOM' && nonBlankCustomPrefixes(config).length == 0) {
+            return { customPrefixRequired: true };
+        }
+        return null;
+    }
 
     centerOptions: Option<IdName>[];
     profileOptions: Option<Profile>[];
@@ -296,6 +349,7 @@ export class StudyComponent extends EntityComponent<Study> {
             'description': [this.study.description],
             'license': [this.study.license],
             'visibleByDefault': [this.study.visibleByDefault],
+            'neurobagelExport': [this.study.neurobagelExport],
             'downloadableByDefault': [this.study.downloadableByDefault],
             'studyCenterList': [{value: this.study.studyCenterList}, [Validators.required, this.validateCenter]],
             'subjects': [this.study.subjects],
@@ -313,7 +367,8 @@ export class StudyComponent extends EntityComponent<Study> {
             'inclusionRateUnit': [this.study.inclusionRateUnit],
             'sponsor': [this.study.sponsor, [Validators.minLength(2), Validators.maxLength(200)]],
             'principalInvestigator': [this.study.principalInvestigator, [Validators.minLength(2), Validators.maxLength(200)]],
-            'scientificAdvisor': [this.study.scientificAdvisor, [Validators.minLength(2), Validators.maxLength(200)]]
+            'scientificAdvisor': [this.study.scientificAdvisor, [Validators.minLength(2), Validators.maxLength(200)]],
+            'subjectNameConfig': [this.study.subjectNameConfig, [this.subjectNameConfigValidator]]
         });
 
         formGroup.setValidators(this.inclusionRatePairValidator.bind(this));
@@ -414,15 +469,12 @@ export class StudyComponent extends EntityComponent<Study> {
     }
 
     public async hasEditRight(): Promise<boolean> {
-        return this.hasStudyAdminRight();
+        if (this.keycloakService.isUserAdmin()) return true;
+        return this.keycloakService.isUserExpert() && this.hasStudyAdminRight();
     }
 
     public async hasDeleteRight(): Promise<boolean> {
-        if (this.keycloakService.isUserAdmin()) return true;
-        if (!this.study.studyUserList) return false;
-        const studyUser: StudyUser = this.study.studyUserList.filter(su => su.userId == KeycloakService.auth.userId)[0];
-        if (!studyUser) return false;
-        return studyUser.studyUserRights && studyUser.studyUserRights.includes(StudyUserRight.CAN_ADMINISTRATE);
+        return this.hasEditRight();
     }
 
     private newStudy(): Study {
@@ -503,6 +555,9 @@ export class StudyComponent extends EntityComponent<Study> {
     private validateCenter = (): ValidationErrors | null => {
         if (!Array.isArray(this.study.studyCenterList) || this.study.studyCenterList.length == 0) {
             return { noCenter: true}
+        }
+        if (usesCenterIndex(this.study.subjectNameConfig) && centerIndexes(this.study.studyCenterList).length == 0) {
+            return { centerIndexRequired: true };
         }
         return null;
     }
@@ -610,15 +665,11 @@ export class StudyComponent extends EntityComponent<Study> {
     }
 
     public deleteDataUserAgreement() {
-        if (this.mode == 'create') {
-            this.study.dataUserAgreementPaths = [];
-            this.dataUserAgreement = null;
-        } else if (this.mode == 'edit') {
-            this.studyService.deleteFile(this.study.id, 'dua');
-            this.study.dataUserAgreementPaths = [];
-            this.dataUserAgreement = null;
-        }
-
+        // the file is removed on the server when the study is saved (with an empty dataUserAgreementPaths)
+        this.study.dataUserAgreementPaths = [];
+        this.dataUserAgreement = null;
+        this.form.markAsDirty();
+        this.form.updateValueAndValidity();
     }
 
     public downloadDataUserAgreement() {
@@ -660,7 +711,15 @@ export class StudyComponent extends EntityComponent<Study> {
         }).then(study => {
             if(!study){
                 if(this.saveError){
-                    this.consoleService.log('warn', this.saveError.message);
+                    this.subjectNameConfigServerErrors = this.fieldErrorMessages('subjectNameConfig');
+                    if (this.subjectNameConfigServerErrors.length) {
+                        // the block is in the Subjects tab: the user may have saved from another one
+                        // (through the fragment, as the tab links, so that they keep working)
+                        this.router.navigate(['.'], { relativeTo: this.activatedRoute, fragment: 'subjects', replaceUrl: true });
+                        this.consoleService.log('warn', 'Subject name pattern: ' + this.subjectNameConfigServerErrors.join(' / '));
+                    } else {
+                        this.consoleService.log('warn', this.saveError.message);
+                    }
                 }
                 return;
             }

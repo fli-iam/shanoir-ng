@@ -49,23 +49,22 @@ FROM base-debian-with-adoptium AS jdk
 RUN mkdir -pv /var/log/shanoir-ng-logs
 RUN chmod 777 /var/log/shanoir-ng-logs
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    apt-get update -qq && apt-get install -qqy temurin-25-jdk maven bzip2 git
+    apt-get update -qq && apt-get install -qqy temurin-25-jdk maven bzip2 git libatomic1
 
 FROM base-debian-with-adoptium AS base-microservice
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update -qq \
     && apt-get install -qqy temurin-25-jre ca-certificates-java \
     && update-ca-certificates
-
 COPY --link \
     common/entrypoint_common \
     common/oneshot \
     /usr/bin/
-
 ENTRYPOINT ["/bin/entrypoint", "java", "-Djava.security.egd=file:/dev/urandom", \
     "-Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts", \
     "-Djavax.net.ssl.trustStorePassword=changeit"]
 
+################ init-cert-and-logs ########################################
 FROM base-microservice AS init-cert-and-logs
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update -qq && apt-get install -qqy openssl
@@ -74,23 +73,40 @@ COPY --link common/entrypoint_common    /usr/bin/
 RUN chmod +x /usr/bin/entrypoint_cert_init /usr/bin/entrypoint_common
 ENTRYPOINT ["/usr/bin/entrypoint_cert_init"]
 
+################ integration-tests ########################################
+FROM base-microservice AS integration-tests
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    apt-get update -qq && apt-get install -qqy openssl
+COPY --link --chmod=0755 integration-tests/entrypoint /usr/local/bin/run-integration-tests
+COPY --link integration-tests/shanoir-uploader-tests.jar /app/shanoir-uploader-tests.jar
+RUN mkdir -p /config /reports
+WORKDIR /app
+ENV SHANOIR_PROFILE=dev
+# credentials are provided at runtime, e.g. via --env-file docker.env
+# replaces the ENTRYPOINT inherited from base-microservice
+ENTRYPOINT ["/usr/local/bin/run-integration-tests"]
+CMD []
 
 ################ datasets ##################################################
 
-FROM alpine AS datasets-download
+FROM alpine:3.25 AS datasets-download
 
 # Installation of dcm4che into /opt/dcm4che to manage the store-scu into the
 # PACS dcm4che-arc light, use version 5.31.1 to comply with entire library usage
-# https://sourceforge.net/projects/dcm4che/files/dcm4che3/
-RUN wget -qO dcm4che-bin.zip \
-        https://downloads.sourceforge.net/project/dcm4che/dcm4che3/5.31.1/dcm4che-5.31.1-bin.zip \
+# Downloaded from the dcm4che Maven repository (much faster than SourceForge)
+# https://www.dcm4che.org/maven2/org/dcm4che/dcm4che-assembly/
+ARG DCM4CHE_VERSION=5.31.1
+ARG DCM4CHE_SHA1=76a3692c61e7a9f20942dc8722da3d0e60367bcc
+RUN wget -qO /dcm4che-bin.zip \
+        "https://www.dcm4che.org/maven2/org/dcm4che/dcm4che-assembly/${DCM4CHE_VERSION}/dcm4che-assembly-${DCM4CHE_VERSION}-bin.zip" \
+    && echo "${DCM4CHE_SHA1}  /dcm4che-bin.zip" | sha1sum -c - \
     && mkdir -p /target/opt && cd /target/opt \
     && unzip /dcm4che-bin.zip && mv dcm4che-* dcm4che \
     && rm    /dcm4che-bin.zip
 
 # Extract the zstd-jni native lib at build time: at runtime zstd-jni would
 # extract it into java.io.tmpdir, which fails when /tmp is mounted noexec
-FROM alpine AS datasets-zstd
+FROM alpine:3.25 AS datasets-zstd
 ARG TARGETARCH
 COPY datasets/shanoir-ng-datasets.jar /ms.jar
 RUN apk add --no-cache unzip \
@@ -124,8 +140,8 @@ COPY --link datasets/entrypoint /usr/bin/
 COPY --link datasets/shanoir-ng-datasets.jar shanoir-ng-datasets.jar
 
 # Use the below line for remote debugging
-#CMD ["-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=0.0.0.0:9914", "-jar", "/shanoir-ng-datasets.jar"]
-CMD ["-jar", "/shanoir-ng-datasets.jar"]
+#CMD ["-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=0.0.0.0:9914", "-Dspring.aot.enabled=false", "-jar", "/shanoir-ng-datasets.jar"]
+CMD ["-Dspring.aot.enabled=false", "-jar", "/shanoir-ng-datasets.jar"]
 
 
 
@@ -285,7 +301,7 @@ CMD ["-Dspring.aot.enabled=true", "-jar", "/shanoir-ng-users.jar"]
 
 ################ keycloak ##################################################
 
-FROM quay.io/keycloak/keycloak:26.7.3 AS keycloak-base
+FROM quay.io/keycloak/keycloak:26.8.3 AS keycloak-base
 
 # keycloak options (https://www.keycloak.org/server/all-config)
 #
@@ -334,7 +350,9 @@ CMD []
 
 ################ nginx #####################################################
 
-FROM ohif/app:v3.12.5 AS nginx-viewer
+FROM ohif/app:v3.12.5 AS ohif-viewer
+
+FROM ghcr.io/videpe/videpe:1.0.0 AS videpe-viewer
 
 FROM nginx AS nginx
 
@@ -347,13 +365,20 @@ COPY --link \
     nginx/shanoir.template.prod.conf \
     nginx/shanoir.template.keycloak-full.conf \
     nginx/shanoir.template.keycloak-limited.conf \
+    nginx/viewer.template.conf \
     /etc/nginx/
 
 COPY --link \
-    nginx/viewer/app-config.js \
-    nginx/viewer/ohif-viewer.template.conf \
-    /etc/nginx/viewer/
-COPY --link --from=nginx-viewer /usr/share/nginx/html/. /etc/nginx/viewer/html/
+    nginx/ohif/app-config.js \
+    nginx/ohif/ohif.template.conf \
+    /etc/nginx/ohif/
+COPY --link --from=ohif-viewer /usr/share/nginx/html/. /etc/nginx/ohif/html/
+
+COPY --link \
+    nginx/videpe/app-config.js \
+    nginx/videpe/videpe.template.conf \
+    /etc/nginx/videpe/
+COPY --link --from=videpe-viewer /usr/share/nginx/html/videpe/. /etc/nginx/videpe/html/videpe/
 
 COPY --link common/entrypoint_common /usr/bin/
 COPY --link nginx/entrypoint         /usr/bin/
@@ -367,11 +392,11 @@ CMD ["nginx", "-g", "daemon off;"]
 
 ################ front-dev #################################################
 
-FROM node:lts-alpine3.21 AS front-dev
+FROM node:26-alpine3.24 AS front-dev
 
 WORKDIR /app
 
-RUN npm install -g @angular/cli@21.2.8
+RUN npm install -g @angular/cli@22.3.0
 
 
 
@@ -443,7 +468,7 @@ RUN deno cache jsr:@bids/validator@${BIDS_VALIDATOR_VERSION} \
 
 
 # ---- stage: runtime
-FROM node:20-bullseye-slim AS bids-validator
+FROM node:26-trixie-slim AS bids-validator
 
 # Copy deno binary
 COPY --from=deno_cache /usr/bin/deno /usr/local/bin/deno

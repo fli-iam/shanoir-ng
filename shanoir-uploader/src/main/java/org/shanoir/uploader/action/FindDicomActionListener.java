@@ -33,7 +33,6 @@ import org.shanoir.ng.importer.dicom.DicomDirToModelService;
 import org.shanoir.ng.importer.model.Patient;
 import org.shanoir.ng.importer.model.Serie;
 import org.shanoir.ng.importer.model.Study;
-import org.shanoir.ng.utils.Utils;
 import org.shanoir.uploader.ShUpConfig;
 import org.shanoir.uploader.dicom.IDicomServerClient;
 import org.shanoir.uploader.dicom.UniquePatientTreeSelectionModel;
@@ -43,6 +42,7 @@ import org.shanoir.uploader.dicom.query.SerieTreeNode;
 import org.shanoir.uploader.dicom.query.StudyTreeNode;
 import org.shanoir.uploader.gui.DicomTree;
 import org.shanoir.uploader.gui.MainWindow;
+import org.shanoir.uploader.utils.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -129,9 +129,9 @@ public class FindDicomActionListener extends JPanel implements ActionListener {
         // when the query button is clicked
         } else if (event.getSource().getClass() == JButton.class) {
             LOG.info("Querying DICOM server with query parameters: "
-                    + Utils.sha256(mainWindow.patientNameTF.getText()) + " "
-                    + Utils.sha256(mainWindow.patientIDTF.getText()) + " "
-                    + Utils.sha256(mainWindow.birthDate.toString()) + " "
+                    + Util.maskForLog(mainWindow.patientNameTF.getText()) + " "
+                    + Util.maskForLog(mainWindow.patientIDTF.getText()) + " "
+                    + Util.maskForLog(mainWindow.birthDate.toString()) + " "
                     + mainWindow.studyDescriptionTF.getText() + " "
                     + mainWindow.studyDate.toString() + " "
                     + mainWindow.modality);

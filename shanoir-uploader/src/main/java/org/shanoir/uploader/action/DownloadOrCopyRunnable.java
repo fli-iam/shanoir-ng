@@ -30,7 +30,6 @@ import org.shanoir.ng.importer.dicom.ImagesCreatorAndDicomFileAnalyzerService;
 import org.shanoir.ng.importer.model.ImportJobBase;
 import org.shanoir.ng.importer.model.Serie;
 import org.shanoir.ng.importer.model.UploadState;
-import org.shanoir.ng.utils.Utils;
 import org.shanoir.uploader.ShUpConfig;
 import org.shanoir.uploader.ShUpOnloadConfig;
 import org.shanoir.uploader.dicom.IDicomServerClient;
@@ -149,7 +148,7 @@ public class DownloadOrCopyRunnable implements Runnable {
             LOG.info(
                     importJobFolder.getName() + ": finished for DICOM study: " + importJob.getStudy().getStudyDescription()
                             + ", " + importJob.getStudy().getStudyDate() + " of patient: "
-                            + Utils.sha256(importJob.getPatient().getPatientName()));
+                            + Util.maskForLog(importJob.getPatient().getPatientName()));
 
             downloadOrCopyReportSummary.append(downloadOrCopyReportPerStudy.toString() + "\n\n");
         }

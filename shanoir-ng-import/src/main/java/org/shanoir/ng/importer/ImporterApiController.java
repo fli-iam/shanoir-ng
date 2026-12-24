@@ -36,6 +36,7 @@ import java.util.regex.Pattern;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.shanoir.ng.anonymization.uid.generation.UIDGeneration;
 import org.shanoir.ng.importer.dicom.DicomDirGeneratorService;
 import org.shanoir.ng.importer.dicom.DicomDirToModelService;
@@ -87,7 +88,6 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
 
 import io.swagger.v3.oas.annotations.Parameter;
-import jakarta.validation.Valid;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -112,6 +112,9 @@ public class ImporterApiController implements ImporterApi {
     private static final String WRONG_CONTENT_FILE_UPLOAD = "Wrong content type of file upload, .zip required.";
 
     private static final String ERROR_WHILE_SAVING_UPLOADED_FILE = "Error while saving uploaded file.";
+
+    private static final String NO_DICOM_PATIENT_IN_ZIP = "No DICOM patient found in the ZIP; "
+            + "the archive must contain at least one valid DICOM instance.";
 
     private static final String NO_FILE_UPLOADED = "No file uploaded.";
 
@@ -164,19 +167,31 @@ public class ImporterApiController implements ImporterApi {
         }
         LOG.info("============== NEW ZIP UPLOAD ===========================");
         File importJobFile = null;
+        File importJobDir = null;
         try {
             ImportJob importJob = new ImportJob();
             importJob.setFromDicomZip(true);
             importJobFile = ImportUtils.initImportJob(importJob, importDir, dicomZipFile);
             boolean createDicomDir = !ImportUtils.checkZipContainsFile(DICOMDIR, importJobFile);
-            File importJobDir = new File(importJob.getWorkFolder());
+            importJobDir = new File(importJob.getWorkFolder());
             ImportUtils.unzip(importJobFile.getAbsolutePath(), importJobDir.getAbsolutePath());
             importJobFile.delete();
             setPatientsFromDicomDirAndCreateImages(importJob, importJobDir, createDicomDir);
             return new ResponseEntity<>(importJob, HttpStatus.OK);
+        } catch (RestServiceException e) {
+            if (importJobFile != null) {
+                FileUtils.deleteQuietly(importJobFile);
+            }
+            if (importJobDir != null) {
+                FileUtils.deleteQuietly(importJobDir);
+            }
+            throw e;
         } catch (Exception e) {
             if (importJobFile != null) {
                 FileUtils.deleteQuietly(importJobFile);
+            }
+            if (importJobDir != null) {
+                FileUtils.deleteQuietly(importJobDir);
             }
             LOG.error("DICOM zip upload failed (userId={})", KeycloakUtil.getTokenUserId(), e);
             throw new RestServiceException(
@@ -203,11 +218,15 @@ public class ImporterApiController implements ImporterApi {
             }
         }
         List<Patient> patients = preparePatientsForImportJob(importJobDir);
+        if (patients == null || patients.isEmpty()) {
+            throw new RestServiceException(new ErrorModel(HttpStatus.UNPROCESSABLE_ENTITY.value(),
+                    NO_DICOM_PATIENT_IN_ZIP, null));
+        }
         if (patients.size() > 1) {
             throw new RestServiceException(new ErrorModel(HttpStatus.UNPROCESSABLE_ENTITY.value(),
                     "ZIP with multiple DICOM patients not supported.", null));
         }
-        Patient patient = patients.getFirst();
+        Patient patient = patients.get(0);
         if (patient.getStudies().size() > 1) {
             throw new RestServiceException(new ErrorModel(HttpStatus.UNPROCESSABLE_ENTITY.value(),
                     "ZIP with multiple DICOM studies not supported.", null));
@@ -322,8 +341,7 @@ public class ImporterApiController implements ImporterApi {
     }
 
     @Override
-    public ResponseEntity<ImportJob> queryPACS(
-            @Parameter(name = "DicomQuery", required = true) @Valid @RequestBody final DicomQuery dicomQuery)
+    public ResponseEntity<ImportJob> queryPACS(final DicomQuery dicomQuery)
                     throws RestServiceException, IOException {
         ImportJob importJob = new ImportJob();
         importJob.setFromPacs(true);
@@ -757,18 +775,31 @@ public class ImporterApiController implements ImporterApi {
     public ResponseEntity<ByteArrayResource> getDicomImage(
             @Parameter(name = "path", required = true) @RequestParam(value = "path", required = true) String path)
             throws RestServiceException, IOException {
+        if (path == null || path.isBlank()) {
+            throw new RestServiceException(new ErrorModel(HttpStatus.BAD_REQUEST.value(),
+                    "Request parameter 'path' must not be empty", null));
+        }
+        final String decodedPath;
+        try {
+            decodedPath = URLDecoder.decode(path, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            throw new RestServiceException(new ErrorModel(HttpStatus.BAD_REQUEST.value(),
+                    "Request parameter 'path' is not correctly URL-encoded", null));
+        }
         final File userImportDir = ImportUtils.getUserImportDir(importDir);
         final String userImportDirCanonicalPath = userImportDir.getCanonicalPath();
-        final String decodedPath = URLDecoder.decode(path, StandardCharsets.UTF_8);
-        final File dicomFile = new File(decodedPath);
-        final String dicomFileCanonicalPath = dicomFile.getCanonicalPath();
-        if (!dicomFileCanonicalPath.startsWith(userImportDirCanonicalPath + File.separator)
-                && !dicomFileCanonicalPath.equals(userImportDirCanonicalPath)) {
+        final File dicomFile = new File(decodedPath).getCanonicalFile();
+        final String dicomFileCanonicalPath = dicomFile.getPath();
+        if (!dicomFileCanonicalPath.startsWith(userImportDirCanonicalPath + File.separator)) {
             throw new RestServiceException(new ErrorModel(HttpStatus.UNPROCESSABLE_ENTITY.value(),
                     "Path is not within the allowed user import directory: " + path, null));
         }
-        byte[] byteArray = Files.readAllBytes(dicomFile.toPath());
-        ByteArrayResource resource = new ByteArrayResource(byteArray);
+        if (!dicomFile.isFile()) {
+            throw new RestServiceException(new ErrorModel(HttpStatus.NOT_FOUND.value(),
+                    "Dicom file not found: " + path, null));
+        }
+        final byte[] byteArray = Files.readAllBytes(dicomFile.toPath());
+        final ByteArrayResource resource = new ByteArrayResource(byteArray);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/dicom"))
                 .contentLength(byteArray.length)
@@ -802,6 +833,10 @@ public class ImporterApiController implements ImporterApi {
             }
             File subjectFolder = subjectFolders[0];
             File[] examinationsFolders = subjectFolder.listFiles();
+            if (examinationsFolders == null || examinationsFolders.length == 0) {
+                throw new RestServiceException(new ErrorModel(HttpStatus.UNPROCESSABLE_ENTITY.value(),
+                        "The subject folder must contain at least one examination sub-folder.", null));
+            }
             String subjectName = subjectFolder.getName();
             Subject subject = null;
 
@@ -869,6 +904,10 @@ public class ImporterApiController implements ImporterApi {
                     importJobChild.setStudyCardId(studyCardId);
 
                 // Create examination
+                String examinationComment = importJobChild.getStudy().getStudyDescription();
+                if (StringUtils.isBlank(examinationComment)) {
+                    examinationComment = examFolder.getName();
+                }
                 ExaminationDTO examination = ImportUtils.createExam(studyId, centerId, subject.getId(), examFolder.getName(),
                         importJobChild.getStudy().getStudyDate(), subject.getName());
                 String studyInstanceUID = UID_GENERATOR.getNewUID();

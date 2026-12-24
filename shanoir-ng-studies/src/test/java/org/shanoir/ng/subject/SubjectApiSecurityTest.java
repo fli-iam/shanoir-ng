@@ -14,17 +14,20 @@
 
 package org.shanoir.ng.subject;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.BDDMockito.given;
+import static org.shanoir.ng.utils.assertion.AssertUtils.assertAccessAuthorized;
+import static org.shanoir.ng.utils.assertion.AssertUtils.assertAccessDenied;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import static org.mockito.BDDMockito.given;
 import org.shanoir.ng.shared.exception.RestServiceException;
 import org.shanoir.ng.shared.exception.ShanoirException;
 import org.shanoir.ng.shared.security.rights.StudyUserRight;
@@ -36,8 +39,6 @@ import org.shanoir.ng.subject.controler.SubjectApi;
 import org.shanoir.ng.subject.model.Subject;
 import org.shanoir.ng.subject.repository.SubjectRepository;
 import org.shanoir.ng.utils.ModelsUtil;
-import static org.shanoir.ng.utils.assertion.AssertUtils.assertAccessAuthorized;
-import static org.shanoir.ng.utils.assertion.AssertUtils.assertAccessDenied;
 import org.shanoir.ng.utils.usermock.WithMockKeycloakUser;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -98,7 +99,7 @@ public class SubjectApiSecurityTest {
         assertAccessDenied(api::findAllSubjectsNames);
         assertAccessDenied(api::findSubjectsNames, List.of(ENTITY_ID));
         assertAccessDenied(api::findSubjectById, ENTITY_ID);
-        assertAccessDenied(api::saveNewSubject, mockNew, null, mockBindingResult);
+        assertAccessDenied(api::saveNewSubject, mockNew, null, true, mockBindingResult);
         assertAccessDenied(api::updateSubject, ENTITY_ID, mockExisting, mockBindingResult);
         assertAccessDenied(api::findSubjectsByStudyId, ENTITY_ID, "null");
         assertAccessDenied(api::findSubjectByIdentifier, "identifier");
@@ -110,6 +111,7 @@ public class SubjectApiSecurityTest {
         testRead();
         testCreate();
         assertAccessDenied(api::updateSubject, ENTITY_ID, mockExisting, mockBindingResult);
+        testUpdate("ROLE_USER");
 
         assertAccessDenied(api::deleteSubject, ENTITY_ID);
 
@@ -133,8 +135,7 @@ public class SubjectApiSecurityTest {
     public void testAsExpert() throws ShanoirException, RestServiceException {
         testRead();
         testCreate();
-
-        //assertAccessDenied(api::updateSubject, ENTITY_ID, mockExisting, mockBindingResult);
+        testUpdate("ROLE_EXPERT");
 
         assertAccessDenied(api::deleteSubject, ENTITY_ID);
 
@@ -157,7 +158,7 @@ public class SubjectApiSecurityTest {
         assertAccessAuthorized(api::findAllSubjectsNames);
         assertAccessAuthorized(api::findSubjectsNames, List.of(ENTITY_ID));
         assertAccessAuthorized(api::findSubjectById, ENTITY_ID);
-        assertAccessAuthorized(api::saveNewSubject, mockNew, null, mockBindingResult);
+        assertAccessAuthorized(api::saveNewSubject, mockNew, null, true, mockBindingResult);
         assertAccessAuthorized(api::updateSubject, ENTITY_ID, mockExisting, mockBindingResult);
         assertAccessAuthorized(api::findSubjectsByStudyId, ENTITY_ID, "null");
         assertAccessAuthorized(api::findSubjectByIdentifier, "identifier");
@@ -239,7 +240,7 @@ public class SubjectApiSecurityTest {
 
         // Create subject without subject <-> study
         Subject newSubjectMock = buildSubjectMock(null);
-        assertAccessDenied(api::saveNewSubject, newSubjectMock, null, mockBindingResult);
+        assertAccessDenied(api::saveNewSubject, newSubjectMock, null, true, mockBindingResult);
 
         // Create subject
         studiesMock = new ArrayList<>();
@@ -248,16 +249,18 @@ public class SubjectApiSecurityTest {
         given(studyRepository.findById(9L)).willReturn(Optional.of(buildStudyMock(9L)));
         newSubjectMock = buildSubjectMock(null);
         addStudyToMock(newSubjectMock, 9L);
-        assertAccessDenied(api::saveNewSubject, newSubjectMock, null, mockBindingResult);
+        assertAccessDenied(api::saveNewSubject, newSubjectMock, null, true, mockBindingResult);
 
-        // Create subject linked to a study where I can admin, download, see all but not import.
+        // Create subject linked to a study where I can admin, download, see all but not import:
+        // refused, whatever the role.
         studiesMock = new ArrayList<>();
         studiesMock.add(buildStudyMock(10L, StudyUserRight.CAN_ADMINISTRATE, StudyUserRight.CAN_DOWNLOAD, StudyUserRight.CAN_SEE_ALL));
         given(studyRepository.findAllById(Arrays.asList(10L))).willReturn(studiesMock);
         given(studyRepository.findById(10L)).willReturn(Optional.of(buildStudyMock(10L, StudyUserRight.CAN_ADMINISTRATE, StudyUserRight.CAN_DOWNLOAD, StudyUserRight.CAN_SEE_ALL)));
+        given(studyUserRepository.findByStudy_Id(10L)).willReturn(buildStudyMock(10L, StudyUserRight.CAN_ADMINISTRATE).getStudyUserList());
         newSubjectMock = buildSubjectMock(null);
         addStudyToMock(newSubjectMock, 10L);
-        assertAccessDenied(api::saveNewSubject, newSubjectMock, null, mockBindingResult);
+        assertAccessDenied(api::saveNewSubject, newSubjectMock, null, true, mockBindingResult);
 
         // Create subject linked to a study where I can import
         studiesMock = new ArrayList<>();
@@ -267,7 +270,31 @@ public class SubjectApiSecurityTest {
         given(studyUserRepository.findByStudy_Id(13L)).willReturn(buildStudyMock(13L, StudyUserRight.CAN_IMPORT).getStudyUserList());
         newSubjectMock = buildSubjectMock(null);
         addStudyToMock(newSubjectMock, 13L, StudyUserRight.CAN_IMPORT);
-        assertAccessAuthorized(api::saveNewSubject, newSubjectMock, null, mockBindingResult);
+        assertAccessAuthorized(api::saveNewSubject, newSubjectMock, null, true, mockBindingResult);
+    }
+
+    private void testUpdate(String role) throws ShanoirException {
+        // importers may update the subject, whatever their role
+        Subject mock = buildSubjectMock(ENTITY_ID);
+        addStudyToMock(mock, 1L, StudyUserRight.CAN_IMPORT);
+        given(repository.findById(ENTITY_ID)).willReturn(Optional.of(mock));
+        assertAccessAuthorized(api::updateSubject, ENTITY_ID, mock, mockBindingResult);
+
+        // study administrators: with the expert role only
+        mock = buildSubjectMock(ENTITY_ID);
+        addStudyToMock(mock, 1L, StudyUserRight.CAN_ADMINISTRATE);
+        given(repository.findById(ENTITY_ID)).willReturn(Optional.of(mock));
+        if ("ROLE_EXPERT".equals(role)) {
+            assertAccessAuthorized(api::updateSubject, ENTITY_ID, mock, mockBindingResult);
+        } else {
+            assertAccessDenied(api::updateSubject, ENTITY_ID, mock, mockBindingResult);
+        }
+
+        // no import nor administrate right
+        mock = buildSubjectMock(ENTITY_ID);
+        addStudyToMock(mock, 1L, StudyUserRight.CAN_SEE_ALL, StudyUserRight.CAN_DOWNLOAD);
+        given(repository.findById(ENTITY_ID)).willReturn(Optional.of(mock));
+        assertAccessDenied(api::updateSubject, ENTITY_ID, mock, mockBindingResult);
     }
 
     private Study buildStudyMock(Long id, StudyUserRight... rights) {
