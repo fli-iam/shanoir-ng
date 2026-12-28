@@ -35,10 +35,10 @@ import io.swagger.v3.oas.annotations.servers.Server;
         servers = @Server(url = "/shanoir-ng/datasets", description = "Datasets"),
         security = { @SecurityRequirement(name = "BearerAuth"), @SecurityRequirement(name = "OAuth2Auth") }
 )
-public class ShanoirDatasetApplication {
+public class ShanoirDatasetsApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(ShanoirDatasetApplication.class, args);
+        SpringApplication.run(ShanoirDatasetsApplication.class, args);
     }
 
 }

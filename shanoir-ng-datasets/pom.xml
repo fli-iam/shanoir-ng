@@ -30,6 +30,8 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>25</java.version>
+        <!-- Use same version here as in ShanoirUploader -->
+        <json.version>20260719</json.version>
         <mariadb.version>3.5.11</mariadb.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <solrj.version>9.4.1</solrj.version>
@@ -70,7 +72,7 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
-            <!-- do not put scope test here: compile errors: org.json package will be missing -->
+            <scope>test</scope>
         </dependency>
 
         <!-- Shanoir -->
@@ -111,10 +113,14 @@
             <version>${dcm4che.version}</version>
         </dependency>
 
-        <!-- gson -->
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.json</groupId>
+            <artifactId>json</artifactId>
+            <version>${json.version}</version>
         </dependency>
 
         <!-- Apache -->
