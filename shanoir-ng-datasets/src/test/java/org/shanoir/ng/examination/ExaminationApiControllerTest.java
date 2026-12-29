@@ -162,6 +162,19 @@ public class ExaminationApiControllerTest {
 
     @Test
     @WithMockKeycloakUser(id = 12, username = "test", authorities = { "ROLE_ADMIN" })
+    public void deleteUnknownExaminationTest() throws Exception {
+        // An examination that does not exist (anymore) is a 404, as the API documents,
+        // not a null pointer turned into a 500, and nothing is started.
+        given(examinationServiceMock.findById(1L)).willReturn(null);
+        mvc.perform(MockMvcRequestBuilders.delete(REQUEST_PATH_WITH_ID).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+        Mockito.verify(examinationServiceMock, Mockito.never())
+                .deleteExaminationAsync(Mockito.anyLong(), Mockito.any(), Mockito.any());
+        Mockito.verify(eventService, Mockito.never()).publishEvent(Mockito.any(ShanoirEvent.class));
+    }
+
+    @Test
+    @WithMockKeycloakUser(id = 12, username = "test", authorities = { "ROLE_ADMIN" })
     public void testDeleteExaminationWithExtraData() throws IOException {
         Examination exam = new Examination();
         exam.setStudy(new Study());
