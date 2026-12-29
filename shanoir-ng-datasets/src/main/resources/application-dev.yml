@@ -21,9 +21,6 @@ spring:
     show-sql: true
   main:
     allow-circular-references: true
-  mvc:
-    pathmatch:
-      matching-strategy: ANT_PATH_MATCHER
   rabbitmq:
     host: localhost
   sql:
