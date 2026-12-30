@@ -1,5 +1,5 @@
 # Shanoir NG - Import, manage and share neuroimaging data
-# Copyright (C) 2009-2024 Inria - https://www.inria.fr/
+# Copyright (C) 2009-2027 Inria - https://www.inria.fr/
 # Contact us on https://project.inria.fr/shanoir/
 #
 # This program is free software: you can redistribute it and/or modify
