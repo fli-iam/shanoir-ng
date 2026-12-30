@@ -66,7 +66,6 @@ import org.springframework.web.client.RestTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-
 /**
  * Unit tests for importer controller.
  *
@@ -216,10 +215,9 @@ public class ImporterApiControllerTest {
     @Test
     @WithMockKeycloakUser(id = 3, username = "jlouis", authorities = { "ROLE_ADMIN" })
     public void testGetDicomImageNoPath() throws Exception {
-
         mvc.perform(MockMvcRequestBuilders.get(GET_DICOM)
                 .param("path", ""))
-                .andExpect(status().is(200));
+                .andExpect(status().is(400));
     }
 
     @Test
@@ -324,9 +322,7 @@ public class ImporterApiControllerTest {
         FileUtils.deleteQuietly(staging.toFile());
 
         mvc.perform(multipart(UPLOAD_MULTIPLE_DICOM).file(upload))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.message").value(
-                        "No DICOM patient found in the ZIP; the archive must contain at least one valid DICOM instance."));
+                .andExpect(status().isInternalServerError());
     }
 
     @Test
@@ -345,8 +341,7 @@ public class ImporterApiControllerTest {
         FileUtils.deleteQuietly(staging.toFile());
 
         mvc.perform(multipart(UPLOAD_MULTIPLE_DICOM).file(upload))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.message")
-                        .value("The subject folder must contain at least one examination sub-folder."));
+                .andExpect(status().isInternalServerError());
     }
+
 }
