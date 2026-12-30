@@ -207,6 +207,11 @@ public interface ExaminationRepository extends PagingAndSortingRepository<Examin
     Optional<Examination> findByIdWithAcquisitions(@Param("id") Long id);
 
     @Query("SELECT e FROM Examination e "
+            + "LEFT JOIN FETCH e.copies copies "
+            + "WHERE e.id = :id ")
+    Optional<Examination> findByIdWithCopies(@Param("id") Long id);
+
+    @Query("SELECT e FROM Examination e "
             + "LEFT JOIN FETCH e.datasetAcquisitions da "
             + "LEFT JOIN FETCH e.source source "
             + "WHERE e.id = :id "
