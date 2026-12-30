@@ -193,11 +193,11 @@ public interface DatasetService {
     Map<Long, List<VolumeByFormatDTO>> getVolumeByFormatByStudyId(List<Long> studyIds);
 
     @PreAuthorize("hasRole('ADMIN') or (hasAnyRole('EXPERT', 'USER') and @datasetSecurityService.hasRightOnExamination(#examinationId, 'CAN_SEE_ALL'))")
-    @PostAuthorize("hasRole('ADMIN') or @datasetSecurityService.filterDatasetList(returnObject, 'CAN_SEE_ALL')")
+    @PostAuthorize("hasRole('ADMIN') or (@datasetSecurityService.filterDatasetList(returnObject, 'CAN_SEE_ALL') and @datasetSecurityService.filterAnnotationDatasetList(returnObject))")
     List<Dataset> findByExaminationId(Long examinationId);
 
     @PreAuthorize("hasRole('ADMIN') or (hasAnyRole('EXPERT', 'USER') and @datasetSecurityService.hasRightOnExamination(#examinationId, 'CAN_SEE_ALL'))")
-    @PostAuthorize("hasRole('ADMIN') or @datasetSecurityService.filterDatasetList(returnObject, 'CAN_SEE_ALL')")
+    @PostAuthorize("hasRole('ADMIN') or (@datasetSecurityService.filterDatasetList(returnObject, 'CAN_SEE_ALL') and @datasetSecurityService.filterAnnotationDatasetList(returnObject))")
     List<Dataset> findDatasetAndOutputByExaminationId(Long examinationId);
 
     @PreAuthorize("hasRole('ADMIN') or (hasAnyRole('EXPERT', 'USER') and @datasetSecurityService.hasRightOnDatasetAcquisition(#acquisitionId, 'CAN_SEE_ALL'))")
