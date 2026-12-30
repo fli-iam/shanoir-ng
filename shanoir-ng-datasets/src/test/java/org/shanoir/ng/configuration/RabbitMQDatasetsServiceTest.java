@@ -14,6 +14,21 @@
 
 package org.shanoir.ng.configuration;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,31 +37,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import tools.jackson.core.JacksonException;
-
 import org.shanoir.ng.bids.service.BIDSService;
 import org.shanoir.ng.dataset.repository.DatasetRepository;
 import org.shanoir.ng.dataset.security.DatasetSecurityService;
@@ -55,9 +54,9 @@ import org.shanoir.ng.dataset.service.DatasetCopyService;
 import org.shanoir.ng.examination.model.Examination;
 import org.shanoir.ng.examination.repository.ExaminationRepository;
 import org.shanoir.ng.examination.service.ExaminationService;
-import org.shanoir.ng.shared.dto.ParticipantsTsvRequestDTO;
 import org.shanoir.ng.importer.service.ImporterMailService;
 import org.shanoir.ng.shared.dataset.RelatedDataset;
+import org.shanoir.ng.shared.dto.ParticipantsTsvRequestDTO;
 import org.shanoir.ng.shared.event.ShanoirEvent;
 import org.shanoir.ng.shared.event.ShanoirEventService;
 import org.shanoir.ng.shared.event.ShanoirEventType;
@@ -71,7 +70,8 @@ import org.shanoir.ng.studycard.repository.StudyCardRepository;
 import org.shanoir.ng.utils.KeycloakUtil;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Checks asynchronous deletion cascades received over RabbitMQ (subject / study deletion):
@@ -111,7 +111,7 @@ class RabbitMQDatasetsServiceTest {
     private QualityCardRepository qualityCardRepository;
 
     @Mock
-    private ObjectMapper objectMapper;
+    private JsonMapper mapper;
 
     @Mock
     private DatasetSecurityService securityService;
@@ -163,7 +163,7 @@ class RabbitMQDatasetsServiceTest {
                 0f,
                 STUDY_ID);
 
-        when(objectMapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
+        when(mapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
         when(subjectService.findById(SUBJECT_ID)).thenReturn(Optional.empty());
 
         Study study = new Study();
@@ -183,7 +183,7 @@ class RabbitMQDatasetsServiceTest {
             return null;
         }).when(examinationService).deleteById(eq(EXAM_ID), eq(event));
 
-        rabbitMQDatasetsService.deleteSubject("{\"irrelevant\":\"payload, objectMapper.readValue() is mocked\"}");
+        rabbitMQDatasetsService.deleteSubject("{\"irrelevant\":\"payload, mapper.readValue() is mocked\"}");
 
         // The event received from ms-studies must be forwarded as-is, not dropped as null, so the
         // cascaded examination deletion can still publish its own trail of events.
@@ -204,7 +204,7 @@ class RabbitMQDatasetsServiceTest {
                 0f,
                 STUDY_ID);
 
-        when(objectMapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
+        when(mapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
 
         Examination exam = new Examination();
         exam.setId(EXAM_ID);
@@ -216,7 +216,7 @@ class RabbitMQDatasetsServiceTest {
             return null;
         }).when(examinationService).deleteById(eq(EXAM_ID), eq(event));
 
-        rabbitMQDatasetsService.deleteStudy("{\"irrelevant\":\"payload, objectMapper.readValue() is mocked\"}");
+        rabbitMQDatasetsService.deleteStudy("{\"irrelevant\":\"payload, mapper.readValue() is mocked\"}");
 
         verify(examinationService).deleteById(EXAM_ID, event);
         assertEquals(REQUESTING_USER_ID, userIdSeenDuringCascade.get());
@@ -227,7 +227,7 @@ class RabbitMQDatasetsServiceTest {
         ShanoirEvent event = deleteSubjectEvent();
         Subject subject = new Subject(SUBJECT_ID, "phantom");
 
-        when(objectMapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
+        when(mapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
         when(subjectService.findById(SUBJECT_ID)).thenReturn(Optional.of(subject));
         when(examinationRepository.findBySubjectId(SUBJECT_ID)).thenReturn(new ArrayList<>(List.of(examination(EXAM_ID))));
         when(studyRepository.findAllById(any())).thenReturn(Collections.emptyList());
@@ -244,7 +244,7 @@ class RabbitMQDatasetsServiceTest {
     void deleteSubjectReportsExaminationErrorAndStillAttemptsSubjectRemoval() throws Exception {
         ShanoirEvent event = deleteSubjectEvent();
 
-        when(objectMapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
+        when(mapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
         when(subjectService.findById(SUBJECT_ID)).thenReturn(Optional.of(new Subject(SUBJECT_ID, "phantom")));
         when(examinationRepository.findBySubjectId(SUBJECT_ID)).thenReturn(new ArrayList<>(List.of(examination(EXAM_ID))));
         when(studyRepository.findAllById(any())).thenReturn(Collections.emptyList());
@@ -261,7 +261,7 @@ class RabbitMQDatasetsServiceTest {
     void deleteSubjectReportsSubjectErrorWhenExaminationsAreDeletedButSubjectRemains() throws Exception {
         ShanoirEvent event = deleteSubjectEvent();
 
-        when(objectMapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
+        when(mapper.readValue(anyString(), eq(ShanoirEvent.class))).thenReturn(event);
         when(subjectService.findById(SUBJECT_ID)).thenReturn(Optional.of(new Subject(SUBJECT_ID, "phantom")));
         when(examinationRepository.findBySubjectId(SUBJECT_ID)).thenReturn(new ArrayList<>(List.of(examination(EXAM_ID))));
         when(studyRepository.findAllById(any())).thenReturn(Collections.emptyList());
@@ -299,12 +299,12 @@ class RabbitMQDatasetsServiceTest {
     void firstExaminationDatesAreSentAsAParticipantsTsvRequest() throws Exception {
         Map<Long, LocalDate> dates = Map.of(SUBJECT_ID, LocalDate.of(2020, 1, 31));
         when(examinationRepository.findFirstExaminationDatesByStudyId(STUDY_ID)).thenReturn(dates);
-        when(objectMapper.writeValueAsString(any(ParticipantsTsvRequestDTO.class))).thenReturn("{json}");
+        when(mapper.writeValueAsString(any(ParticipantsTsvRequestDTO.class))).thenReturn("{json}");
 
         assertEquals("{json}", rabbitMQDatasetsService.findFirstExaminationDates(STUDY_ID));
 
         ArgumentCaptor<ParticipantsTsvRequestDTO> sent = ArgumentCaptor.forClass(ParticipantsTsvRequestDTO.class);
-        verify(objectMapper).writeValueAsString(sent.capture());
+        verify(mapper).writeValueAsString(sent.capture());
         assertEquals(STUDY_ID, sent.getValue().getStudyId());
         assertEquals(dates, sent.getValue().getFirstExaminationDates());
     }
@@ -312,7 +312,7 @@ class RabbitMQDatasetsServiceTest {
     @Test
     void firstExaminationDatesThatCannotBeWrittenReplyNull() throws Exception {
         when(examinationRepository.findFirstExaminationDatesByStudyId(STUDY_ID)).thenReturn(Map.of());
-        when(objectMapper.writeValueAsString(any(ParticipantsTsvRequestDTO.class)))
+        when(mapper.writeValueAsString(any(ParticipantsTsvRequestDTO.class)))
                 .thenThrow(new JacksonException("broken") { });
 
         assertNull(rabbitMQDatasetsService.findFirstExaminationDates(STUDY_ID));
@@ -369,8 +369,8 @@ class RabbitMQDatasetsServiceTest {
         dto.setUserId(REQUESTING_USER_ID);
         dto.setUserRole(KeycloakUtil.UserRole.USER);
         dto.setEventId(7L);
-        when(objectMapper.readValue(anyString(), eq(RelatedDataset.class))).thenReturn(dto);
-        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
+        when(mapper.readValue(anyString(), eq(RelatedDataset.class))).thenReturn(dto);
+        when(mapper.writeValueAsString(any())).thenReturn("{}");
         when(securityService.checkDatasetRelatedDatasets(any(), eq(REQUESTING_USER_ID), eq(KeycloakUtil.UserRole.USER))).thenReturn(true);
     }
 

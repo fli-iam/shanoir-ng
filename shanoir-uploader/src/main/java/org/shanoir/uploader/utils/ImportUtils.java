@@ -51,12 +51,8 @@ import org.shanoir.uploader.model.rest.SubjectType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.core.exc.StreamReadException;
-import com.fasterxml.jackson.databind.DatabindException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.exc.StreamReadException;
+import tools.jackson.databind.DatabindException;
 
 /**
  * This class contains useful methods for data upload that are used multiple times in the application.
@@ -68,15 +64,7 @@ public class ImportUtils {
 
     private static final Logger logger = LoggerFactory.getLogger(ImportUtils.class);
 
-    private static ObjectMapper objectMapper = new ObjectMapper();
-
     private static DicomDirGeneratorService dicomDirGeneratorService = new DicomDirGeneratorService();
-
-    static {
-        objectMapper.registerModule(new JavaTimeModule())
-            .registerModule(new Jdk8Module())
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-    }
 
     /**
      * Create upload folder from parent folder and dicom information
@@ -93,10 +81,10 @@ public class ImportUtils {
         return uploadFolder;
     }
 
-    public static ImportJobBase readImportJob(File uploadFolder) throws StreamReadException, DatabindException, IOException {
+    public static ImportJobBase readImportJob(File uploadFolder) throws IOException {
         File importJobJsonFile = new File(uploadFolder.getAbsolutePath() + File.separator + ShUpConfig.IMPORT_JOB_JSON);
         if (importJobJsonFile.exists()) {
-            ImportJobBase importJob = objectMapper.readValue(importJobJsonFile, ImportJobBase.class);
+            ImportJobBase importJob = Util.mapper.readValue(importJobJsonFile, ImportJobBase.class);
             return importJob;
         } else {
             throw new IOException(ShUpConfig.IMPORT_JOB_JSON + " missing in folder: " + uploadFolder.getAbsolutePath());

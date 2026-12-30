@@ -121,6 +121,10 @@ logging:
 shanoir:
   import:
     directory: /tmp
+    cleanup:
+      # An upload left in the import directory is removed once nothing in it was
+      # modified for this long, e.g. 12h or 7d. 0 disables the cleanup.
+      max-age: 7d
     # Import from PACS configuration
     pacs:
       query:

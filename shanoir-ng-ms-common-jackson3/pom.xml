@@ -22,7 +22,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
     <groupId>org.shanoir-ng</groupId>
     <artifactId>shanoir-ng-ms-common-jackson3</artifactId>
     <name>shanoir-ng-ms-common-jackson3</name>
-    <version>4.0.2</version>
+    <version>4.0.7</version>
     <packaging>jar</packaging>
 
     <description>Common project for microservices</description>
@@ -30,9 +30,9 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>25</java.version>
-        <spring.version>4.0.6</spring.version>
+        <spring.version>4.0.7</spring.version>
         <mapstruct.version>1.5.3.Final</mapstruct.version>
-        <keycloak.version>26.8.0</keycloak.version>
+        <keycloak.version>26.8.3</keycloak.version>
         <dcm4che.version>5.31.1</dcm4che.version>
         <checkstyle.header.file>${project.basedir}/../shanoir-ng-back/java-header</checkstyle.header.file>
         <checkstyle.config.file>${project.basedir}/../shanoir-ng-back/checkstyle.xml</checkstyle.config.file>
@@ -157,6 +157,23 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                     <source>${java.version}</source>
                     <target>${java.version}</target>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.hibernate.orm</groupId>
+                <artifactId>hibernate-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>enhance</goal>
+                        </goals>
+                        <configuration>
+                            <enableLazyInitialization>true</enableLazyInitialization>
+                            <enableDirtyTracking>true</enableDirtyTracking>
+                            <enableAssociationManagement>true</enableAssociationManagement>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

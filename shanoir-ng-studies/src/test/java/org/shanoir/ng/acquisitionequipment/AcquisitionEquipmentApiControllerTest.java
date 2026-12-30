@@ -55,13 +55,14 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @WebMvcTest(controllers = AcquisitionEquipmentApiController.class,
         excludeAutoConfiguration = {
-                org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerAutoConfiguration.class
+                org.springframework.boot.security.oauth2.server.resource.autoconfigure.servlet.OAuth2ResourceServerAutoConfiguration.class
         })
 @AutoConfigureMockMvc(addFilters = false)
 @ActiveProfiles("test")
 public class AcquisitionEquipmentApiControllerTest {
 
     private static final String REQUEST_PATH = "/acquisitionequipments";
+
     private static final String REQUEST_PATH_WITH_ID = REQUEST_PATH + "/1";
 
     @Autowired

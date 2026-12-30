@@ -15,6 +15,8 @@
 package org.shanoir.uploader.test;
 
 import java.io.File;
+import java.net.URL;
+import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -72,6 +74,8 @@ import org.slf4j.LoggerFactory;
 public abstract class AbstractTest {
 
     private static final Logger LOG = LoggerFactory.getLogger(AbstractTest.class);
+
+    private static final String INTEGRATION_TESTS_SHANOIR_SERVER_URL = "integration.tests.shanoir.server.url";
 
     private static final String TEST_PROPERTIES = "test.properties";
 
@@ -165,13 +169,20 @@ public abstract class AbstractTest {
      */
     private static ShanoirUploaderServiceClient buildAuthenticatedClient(
             String nameKey, String passwordKey, String roleLabel) {
-        String name = resolveCredential(nameKey);
-        String password = resolveCredential(passwordKey);
+        String name = resolveProperty(nameKey);
+        String password = resolveProperty(passwordKey);
         if (StringUtils.isBlank(name) || StringUtils.isBlank(password)) {
             LOG.warn("Credentials for {} not configured (keys: {}, {}). Client will be null.",
                     roleLabel, nameKey, passwordKey);
             return null;
         }
+        // override with env-variable, if set
+        String serverURL = resolveProperty(INTEGRATION_TESTS_SHANOIR_SERVER_URL);
+        if (StringUtils.isNotBlank(serverURL)) {
+            ShUpConfig.profileProperties.setProperty(ShanoirUploaderServiceClient.SHANOIR_SERVER_URL, serverURL);
+            LOG.info("Integration tests: serverURL set from env variable to {}", serverURL);
+        }
+        // sets the serverURL from the ShUpConfig.profileProperties shanoir.server.url
         ShanoirUploaderServiceClient client = new ShanoirUploaderServiceClient();
         client.configure();
         try {
@@ -208,11 +219,11 @@ public abstract class AbstractTest {
      * @param propertyKey the dotted property key (e.g. {@code "admin.password"})
      * @return the resolved value, or {@code null}/blank if neither source has it
      */
-    private static String resolveCredential(String propertyKey) {
+    private static String resolveProperty(String propertyKey) {
         String envVarName = propertyKey.toUpperCase().replace('.', '_');
         String envValue = System.getenv(envVarName);
         if (StringUtils.isNotBlank(envValue)) {
-            LOG.debug("Resolved credential for key '{}' from environment variable '{}'.",
+            LOG.info("Resolved for key '{}' from environment variable '{}'.",
                     propertyKey, envVarName);
             return envValue;
         }
@@ -457,6 +468,40 @@ public abstract class AbstractTest {
                 StudyUserRight.CAN_DOWNLOAD,
                 StudyUserRight.CAN_IMPORT));
         return su;
+    }
+
+    protected File resourceAsFile(String name) throws Exception {
+        URL url = getClass().getClassLoader().getResource(name);
+        Assertions.assertNotNull(url, "Test resource " + name + " not found.");
+
+        // IDE or "mvn test": already a real file
+        if ("file".equals(url.getProtocol())) {
+            return new File(url.toURI());
+        }
+
+        // Inside a jar: extract the file or folder to a temp directory
+        java.nio.file.Path tempDir = Files.createTempDirectory("shup-resource-");
+        java.net.JarURLConnection connection = (java.net.JarURLConnection) url.openConnection();
+        connection.setUseCaches(false);
+        String root = connection.getEntryName().replaceAll("/$", "");
+
+        try (java.util.jar.JarFile jar = connection.getJarFile()) {
+            for (java.util.jar.JarEntry entry : java.util.Collections.list(jar.entries())) {
+                if (!entry.getName().equals(root) && !entry.getName().startsWith(root + "/")) {
+                    continue;
+                }
+                java.nio.file.Path target = tempDir.resolve(entry.getName());
+                if (entry.isDirectory()) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.createDirectories(target.getParent());
+                    try (java.io.InputStream in = jar.getInputStream(entry)) {
+                        Files.copy(in, target);
+                    }
+                }
+            }
+        }
+        return tempDir.resolve(root).toFile();
     }
 
 }

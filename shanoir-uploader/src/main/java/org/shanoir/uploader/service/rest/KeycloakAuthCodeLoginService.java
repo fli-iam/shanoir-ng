@@ -87,7 +87,7 @@ public class KeycloakAuthCodeLoginService {
     // ─── Public API ──────────────────────────────────────────────────────────
 
     public enum AuthStep {
-        SUCCESS, OTP_REQUIRED, OTP_SETUP_REQUIRED, BAD_CREDENTIALS
+        SUCCESS, OTP_REQUIRED, OTP_SETUP_REQUIRED, BAD_CREDENTIALS, PASSWORD_EXPIRED
     }
 
     /**
@@ -132,6 +132,10 @@ public class KeycloakAuthCodeLoginService {
         public static AuthResult badCredentials() {
             return new AuthResult(AuthStep.BAD_CREDENTIALS, null, null, null, List.of());
         }
+
+        public static AuthResult passwordExpired() {
+            return new AuthResult(AuthStep.PASSWORD_EXPIRED, null, null, null, List.of());
+        }
     }
 
     /**
@@ -167,7 +171,7 @@ public class KeycloakAuthCodeLoginService {
          * Step 1: GETs the Keycloak login page to start a fresh auth session,
          * then POSTs the credentials to the extracted form action URL.
          *
-         * @return SUCCESS, OTP_REQUIRED, OTP_SETUP_REQUIRED, or BAD_CREDENTIALS.
+         * @return SUCCESS, OTP_REQUIRED, OTP_SETUP_REQUIRED, PASSWORD_EXPIRED or BAD_CREDENTIALS.
          */
         public AuthResult submitCredentials(String username, String password) throws Exception {
             String authUrl = serverUrl + REALM_PATH + "/auth"
@@ -303,6 +307,10 @@ public class KeycloakAuthCodeLoginService {
             } else if (html.contains("id=\"kc-otp-login-form\"")) {
                 currentActionUrl = extractFormAction(html);
                 return AuthResult.otpRequired(extractOtpDevices(html));
+            } else if (html.contains("id=\"kc-passwd-update-form\"")) {
+                // Keycloak required action UPDATE_PASSWORD (e.g. forceExpiredPasswordChange)
+                currentActionUrl = extractFormAction(html);
+                return AuthResult.passwordExpired();
             } else {
                 // Either back on the login page (bad credentials) or an unknown page
                 return AuthResult.badCredentials();

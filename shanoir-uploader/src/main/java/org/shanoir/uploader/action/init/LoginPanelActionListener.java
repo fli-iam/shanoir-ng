@@ -115,6 +115,14 @@ public class LoginPanelActionListener implements ActionListener {
             sSC.setState(otpSetupState);
             sSC.nextState();
 
+        } else if (result.step == AuthStep.PASSWORD_EXPIRED) {
+            sSC.getShUpStartupDialog().updateStartupText(
+                "\n" + ShUpConfig.resourceBundle.getString("shanoir.uploader.startup.test.password.expired"));
+            LOG.info("Password expired for username: {}", username);
+            ShUpConfig.username = null;
+            sSC.setState(authenticationManualConfigurationState);
+            sSC.nextState();
+
         } else {
             sSC.getShUpStartupDialog().updateStartupText(
                 "\n" + ShUpConfig.resourceBundle.getString("shanoir.uploader.startup.test.connection.fail"));

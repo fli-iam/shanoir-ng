@@ -151,7 +151,7 @@ export class DatasetService extends EntityService<Dataset> {
         formData.set('datasetIds', ids.join(","));
         formData.set("format", format);
         if (sorting) {
-            formData.set('sortingForProcessingOutputs', sorting)
+            formData.set('sorting', sorting)
 
         }
         if (converter) {

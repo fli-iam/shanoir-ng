@@ -24,6 +24,7 @@ import javax.swing.SwingWorker;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.shanoir.ng.importer.dicom.ImagesCreatorAndDicomFileAnalyzerService;
+import org.shanoir.ng.importer.dicom.query.DicomQuery;
 import org.shanoir.ng.importer.model.ImportJob;
 import org.shanoir.ng.importer.model.ImportJobBase;
 import org.shanoir.ng.importer.model.Patient;
@@ -35,8 +36,8 @@ import org.shanoir.ng.importer.model.UploadState;
 import org.shanoir.ng.shared.dateTime.DateTimeUtils;
 import org.shanoir.ng.shared.dicom.EquipmentDicom;
 import org.shanoir.ng.utils.IdentifierCalculator;
-import org.shanoir.ng.utils.Utils;
 import org.shanoir.uploader.ShUpConfig;
+import org.shanoir.uploader.ShUpOnloadConfig;
 import org.shanoir.uploader.dicom.IDicomServerClient;
 import org.shanoir.uploader.dicom.anonymize.Pseudonymizer;
 import org.shanoir.uploader.exception.PseudonymusException;
@@ -50,6 +51,7 @@ import org.shanoir.uploader.model.rest.StudyCard;
 import org.shanoir.uploader.model.rest.SubjectType;
 import org.shanoir.uploader.service.rest.ShanoirUploaderServiceClient;
 import org.shanoir.uploader.utils.ImportUtils;
+import org.shanoir.uploader.utils.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -131,7 +133,7 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
                 String patientID = importJob.getDicomQuery().getPatientID();
                 String studyDate = importJob.getDicomQuery().getStudyDate();
                 String modality = importJob.getDicomQuery().getModality();
-                String importJobIdentifier = "[Line: " + i + ", patientName: " + Utils.sha256(patientName) + ", patientID: " + Utils.sha256(patientID) + ", studyDate: " + studyDate +  ", modality: " + modality + "]";
+                String importJobIdentifier = "[Line: " + i + ", patientName: " + Util.maskForLog(patientName) + ", patientID: " + Util.maskForLog(patientID) + ", studyDate: " + studyDate +  ", modality: " + modality + "]";
                 logger.info("\r\n------------------------------------------------------\r\n"
                     + "Starting importJob " + importJobIdentifier + "\r\n"
                     + "------------------------------------------------------");
@@ -356,10 +358,13 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
             HemisphericDominance.Left.toString(), HemisphericDominance.Left.toString(),
             SubjectType.PATIENT, false, false, subjectStudyIdentifier, studyREST, equipment);
         if (subjectREST == null) {
-                line[6] = "Error with subject";
+                // e.g. the subject name of the table refused by the server: report its message
+                String serverMessage = ShUpOnloadConfig.getShanoirUploaderServiceClient().getSubjectCreationError();
+                line[6] = serverMessage != null ? "Error with subject: " + serverMessage : "Error with subject";
                 csvWriter.addExaminationLine(false, line);
                 importJob.setUploadState(UploadState.ERROR);
-                importJob.setErrorMessage(resourceBundle.getString("shanoir.uploader.import.table.error.subject"));
+                importJob.setErrorMessage(resourceBundle.getString("shanoir.uploader.import.table.error.subject")
+                        + (serverMessage != null ? " " + serverMessage : ""));
                 logger.error(importJob.getErrorMessage());
                 return false;
         }
@@ -446,8 +451,28 @@ public class ImportFromTableRunner extends SwingWorker<Void, Integer> {
         return equipmentDicom;
     }
 
+    /**
+     * DicomQuery as a log line, with the direct patient identifiers 
+     * (name, IPP, birth date) replaced by their SHA-256.
+     */
+    static String dicomQueryForLog(DicomQuery query) {
+        if (query == null) {
+            return "null";
+        }
+        return "DicomQuery [patientName=" + Util.maskForLog(query.getPatientName())
+                + ", patientID=" + Util.maskForLog(query.getPatientID())
+                + ", patientBirthDate=" + Util.maskForLog(query.getPatientBirthDate())
+                + ", studyDescription=" + query.getStudyDescription()
+                + ", studyDate=" + query.getStudyDate()
+                + ", modality=" + query.getModality()
+                + ", studyRootQuery=" + query.isStudyRootQuery()
+                + ", studyFilter=" + query.getStudyFilter()
+                + ", minStudyDateFilter=" + query.getMinStudyDateFilter()
+                + ", serieFilter=" + query.getSerieFilter() + "]";
+    }
+
     private boolean queryPacs(ImportJob importJob) {
-        logger.info("1. Query PACS with DicomQuery: " + importJob.getDicomQuery().toString());
+        logger.info("1. Query PACS with DicomQuery: " + dicomQueryForLog(importJob.getDicomQuery()));
         List<Patient> patients;
         try {
             patients = dicomServerClient.queryDicomServer(importJob.getDicomQuery());

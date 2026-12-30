@@ -20,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -54,6 +56,7 @@ import org.shanoir.ng.dicom.web.StudyInstanceUIDAndSubjectNameHandler;
 import org.shanoir.ng.examination.model.Examination;
 import org.shanoir.ng.examination.repository.ExaminationRepository;
 import org.shanoir.ng.shared.exception.RestServiceException;
+import org.shanoir.ng.shared.exception.ShanoirException;
 import org.shanoir.ng.shared.model.Study;
 import org.shanoir.ng.shared.model.Subject;
 import org.shanoir.ng.shared.repository.SubjectRepository;
@@ -230,6 +233,20 @@ public class DicomSEGAndSRImporterServiceTest {
         verify(datasetService).create(datasetCaptor.capture());
         // A study-administrator import behaves like CAN_IMPORT: no annotator is recorded
         assertNull(datasetCaptor.getValue().getUserId());
+    }
+
+    @Test
+    public void importDicomSEGAndSRRecordsNothingWhenThePacsFails() throws Exception {
+        wireSourceDatasetAndSegReferences();
+        when(datasetSecurityService.hasRightOnStudy(STUDY_ID, StudyUserRight.CAN_ANNOTATE.name())).thenReturn(false);
+        when(datasetSecurityService.hasRightOnStudy(STUDY_ID, StudyUserRight.CAN_IMPORT.name())).thenReturn(true);
+        lenient().when(datasetService.create(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        doThrow(new ShanoirException("PACS failure"))
+                .when(dicomImporterService).sendToPacs(metaInformationAttributes, datasetAttributes);
+
+        assertFalse(dicomSEGAndSRImporterService.importDicomSEGAndSR(metaInformationAttributes, datasetAttributes, "SEG", true));
+
+        verifyNoInteractions(datasetService, solrService);
     }
 
     /**

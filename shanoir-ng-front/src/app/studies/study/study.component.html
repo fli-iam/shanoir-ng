@@ -343,6 +343,11 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                                             </tr>
                                         }
                                     </table>
+                                    @if (hasError('studyCenterList', ['centerIndexRequired'])) {
+                                        <label class="form-validation-alert center-index-alert">
+                                            At least one center must have an index, as the subject common name pattern uses it (Subjects tab).
+                                        </label>
+                                    }
                                 </span>
                             }
                             @if (uploading) {
@@ -716,6 +721,13 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                         [tagsInUse]="subjectTagsInUse"
                         (userChange)="onTagListChange()"
                         formControlName="tags"></tag-creator>
+                    <subject-name-pattern
+                        [config]="study.subjectNameConfig"
+                        [mode]="mode"
+                        [studyName]="study.name"
+                        [studyCenterList]="study.studyCenterList"
+                        [serverErrors]="subjectNameConfigServerErrors"
+                        (configChange)="onSubjectNameConfigChange($event)"></subject-name-pattern>
                     <legend>
                         Subject
                         <tool-tip>You can choose one or more subjects from the list</tool-tip>
@@ -765,6 +777,19 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                                     }
                                 </span>
                             </li>
+                            @if (useSubjectNamePattern && useCenterPrefix) {
+                                <li>
+                                    <div class="info-frame pattern-info">
+                                        <i class="fas fa-info-circle"></i>
+                                        The subject common names contain the index of the center that includes and follows the subject,
+                                        which is not always the acquisition center of its examinations.
+                                        <br>
+                                        A center only used for acquisitions, e.g. created automatically during an import from the
+                                        attributes of the DICOM files, can stay without index: the subjects imported with it get the
+                                        index of a center their importer has rights on.
+                                    </div>
+                                </li>
+                            }
                         }
                         @if (mode != 'view') {
                             <li>
@@ -775,8 +800,11 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                                             <th>Acquisition Center</th>
                                             <th></th>
                                             <th>
-                                                Subject Prefix (optional)
-                                                <tool-tip>A default prefix for the new subjects created when importing datasets in this study</tool-tip>
+                                                Center index / prefix (optional)
+                                                <tool-tip>A per-center index that can be embedded in the subject's common name, identifying the center
+                                                          that includes and follows the subject. Use the Subjects tab to define your subject name pattern
+                                                          and to choose whether it uses these indexes.
+                                                </tool-tip>
                                             </th>
                                             <th></th>
                                         </tr>
@@ -792,7 +820,10 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                                                     <i class="fas fa-external-link-alt"></i>
                                                 </td>
                                                 <td>
-                                                    <span class="prefix">{{ study.name }}-</span>
+                                                    @if (useSubjectNamePattern && useCenterPrefix) {
+                                                        <!-- beginning of the subject name when the pattern uses the center index, the center index alone otherwise -->
+                                                        <span class="prefix">{{ centerIndexNamePrefix }}</span>
+                                                    }
                                                     <input
                                                         type="text"
                                                         [(ngModel)]="studyCenter.subjectNamePrefix"
@@ -807,6 +838,11 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                                             </tr>
                                         }
                                     </table>
+                                    @if (hasError('studyCenterList', ['centerIndexRequired'])) {
+                                        <label class="form-validation-alert center-index-alert">
+                                            Each center must have an index, as the subject common name pattern uses it (Subjects tab).
+                                        </label>
+                                    }
                                 </span>
                             </li>
                         }

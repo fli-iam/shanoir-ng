@@ -24,6 +24,7 @@ import { Profile } from '../../shared/models/profile.model';
 import { DatasetExpressionFormat } from "../../enum/dataset-expression-format.enum";
 import { SubjectDTO } from "../../subjects/shared/subject.dto";
 
+import { SubjectNameConfig } from './subject-name-config.model';
 import { StudyCenter, StudyCenterDTO } from './study-center.model';
 import { StudyType } from './study-type.enum';
 import { StudyUser, StudyUserDTO } from './study-user.model';
@@ -170,6 +171,8 @@ export class StudyDTOService {
             entity.sponsor = dto.extraDetails.sponsor;
             entity.principalInvestigator = dto.extraDetails.principalInvestigator;
             entity.scientificAdvisor = dto.extraDetails.scientificAdvisor;
+            entity.subjectNameConfig = dto.extraDetails.subjectNameConfig;
+            entity.subjectNamePattern = dto.extraDetails.subjectNamePattern;
         }
 
         return entity;
@@ -252,6 +255,8 @@ export class StudyDTOService {
         } else {
           study.tags = [];
         }
+        study.subjectNamePattern = dto.subjectNamePattern;
+        study.subjectNameConfig = dto.subjectNameConfig ?? null;
         return study;
     }
 }
@@ -339,7 +344,8 @@ export class StudyDTO {
             "inclusionRateUnit": study.inclusionRateUnit,
             "sponsor": study.sponsor,
             "principalInvestigator": study.principalInvestigator,
-            "scientificAdvisor": study.scientificAdvisor
+            "scientificAdvisor": study.scientificAdvisor,
+            "subjectNameConfig": study.subjectNameConfig
         }
     }
 }
@@ -350,6 +356,8 @@ export class CenterStudyDTO {
     studyCenterList: StudyCenterDTO[];
     profile: Profile;
     tags: Tag[];
+    subjectNamePattern: string;
+    subjectNameConfig: SubjectNameConfig;
 }
 
 export class StudyLight {
@@ -428,6 +436,9 @@ class StudyExtraDetailsDTO {
     sponsor: string;
     principalInvestigator: string;
     scientificAdvisor: string;
+    subjectNameConfig: SubjectNameConfig;
+    /** read-only, built by the server */
+    subjectNamePattern?: string;
 
     constructor(study: Study) {
         this.expectedNbOfSubjects = study.expectedNbOfSubjects;
@@ -438,6 +449,7 @@ class StudyExtraDetailsDTO {
         this.inclusionRateUnit = study.inclusionRateUnit;
         this.sponsor = study.sponsor;
         this.principalInvestigator = study.principalInvestigator;
-        this.scientificAdvisor = study.scientificAdvisor
+        this.scientificAdvisor = study.scientificAdvisor;
+        this.subjectNameConfig = study.subjectNameConfig;
     }
 }
