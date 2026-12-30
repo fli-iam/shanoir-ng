@@ -402,7 +402,7 @@ public class DicomSEGAndSRImporterService {
         newMsOrSegDataset.setDatasetAcquisition(dataset.getDatasetAcquisition());
         createMetadata(datasetAttributes, dataset.getOriginMetadata().getDatasetModalityType(), newMsOrSegDataset);
         dicomImporterService.manageDatasetExpression(datasetAttributes, newMsOrSegDataset);
-        Dataset createdDataset = datasetService.create(newMsOrSegDataset);
+        Dataset createdDataset = datasetService.createAnnotation(newMsOrSegDataset);
         solrService.indexDataset(createdDataset.getId());
     }
 

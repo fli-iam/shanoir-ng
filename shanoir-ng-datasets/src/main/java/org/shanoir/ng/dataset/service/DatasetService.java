@@ -159,6 +159,15 @@ public interface DatasetService {
     Dataset create(Dataset dataset) throws SolrServerException, IOException;
 
     /**
+     * Save a segmentation or measurement dataset (DICOM SEG or SR) stored through DICOMweb: also allowed with CAN_ANNOTATE.
+     *
+     * @param dataset dataset to create.
+     * @return created dataset.
+     */
+    @PreAuthorize("hasRole('ADMIN') or (hasAnyRole('EXPERT', 'USER') and (@datasetSecurityService.hasRightOnNewDataset(#dataset, 'CAN_ANNOTATE') or @datasetSecurityService.hasRightOnNewDataset(#dataset, 'CAN_IMPORT')))")
+    Dataset createAnnotation(Dataset dataset) throws SolrServerException, IOException;
+
+    /**
      * Update a dataset.
      *
      * @param dataset dataset to update.

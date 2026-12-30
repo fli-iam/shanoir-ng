@@ -304,6 +304,15 @@ public class DatasetServiceImpl implements DatasetService {
 
     @Override
     public Dataset create(final Dataset dataset) throws SolrServerException, IOException {
+        return saveNewDataset(dataset);
+    }
+
+    @Override
+    public Dataset createAnnotation(final Dataset dataset) throws SolrServerException, IOException {
+        return saveNewDataset(dataset);
+    }
+
+    private Dataset saveNewDataset(final Dataset dataset) throws SolrServerException, IOException {
         Dataset ds = repository.save(dataset);
         Long studyId;
         if (ds.getDatasetAcquisition() != null) {
