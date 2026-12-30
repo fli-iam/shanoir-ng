@@ -49,7 +49,7 @@ public interface SubjectRepository extends JpaRepository<Subject, Long>, Subject
     @EntityGraph(attributePaths = {"study.studyUserList"})
     List<Subject> findAllById(Iterable<Long> ids);
 
-    @EntityGraph(attributePaths = {"tags"})
+    @EntityGraph(attributePaths = {"tags", "pseudonymusHashValues"})
     List<Subject> findWithTagsByIdIn(Iterable<Long> ids);
 
     List<Subject> findByName(String name);
@@ -82,6 +82,9 @@ public interface SubjectRepository extends JpaRepository<Subject, Long>, Subject
     List<Subject> findByPreclinical(boolean preclinical);
 
     boolean existsByStudyIdAndName(Long studyId, String name);
+
+    @Query("SELECT s.name FROM Subject s WHERE s.study.id = :studyId AND s.name LIKE CONCAT(:prefix, '%')")
+    List<String> findNamesByStudyIdAndNameStartingWith(@Param("studyId") Long studyId, @Param("prefix") String prefix);
 
     List<Subject> findByStudy_Id(Long studyId);
 

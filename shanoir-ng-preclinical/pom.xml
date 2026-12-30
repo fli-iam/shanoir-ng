@@ -21,7 +21,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.1</version>
+        <version>4.0.7</version>
         <relativePath />
     </parent>
 
@@ -35,6 +35,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>25</java.version>
+        <mariadb.version>3.5.11</mariadb.version>
         <checkstyle.header.file>${project.basedir}/../shanoir-ng-back/java-header</checkstyle.header.file>
         <checkstyle.config.file>${project.basedir}/../shanoir-ng-back/checkstyle.xml</checkstyle.config.file>
         <checkstyle.suppressions.file>${project.basedir}/../shanoir-ng-back/suppressions.xml</checkstyle.suppressions.file>
@@ -72,12 +73,12 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
         <dependency>
             <groupId>org.shanoir-ng</groupId>
             <artifactId>shanoir-ng-ms-common-jackson3</artifactId>
-            <version>4.0.2</version>
+            <version>4.0.7</version>
         </dependency>
         <dependency>
             <groupId>org.shanoir-ng</groupId>
             <artifactId>shanoir-ng-storage-jackson3</artifactId>
-            <version>4.0.2</version>
+            <version>4.0.7</version>
         </dependency>
 
         <dependency>
@@ -163,6 +164,23 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                         <goals>
                             <goal>check</goal>
                         </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.hibernate.orm</groupId>
+                <artifactId>hibernate-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>enhance</goal>
+                        </goals>
+                        <configuration>
+                            <enableLazyInitialization>true</enableLazyInitialization>
+                            <enableDirtyTracking>true</enableDirtyTracking>
+                            <enableAssociationManagement>true</enableAssociationManagement>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

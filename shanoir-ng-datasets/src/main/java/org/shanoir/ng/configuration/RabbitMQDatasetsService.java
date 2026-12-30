@@ -84,7 +84,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DatabindException;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * RabbitMQ configuration.
@@ -145,7 +145,7 @@ public class RabbitMQDatasetsService {
     private BIDSService bidsService;
 
     @Autowired
-    private ObjectMapper objectMapper;
+    private JsonMapper mapper;
 
     @Autowired
     private StudyService studyService;
@@ -167,7 +167,7 @@ public class RabbitMQDatasetsService {
             autoDelete = "false", durable = "true", type = ExchangeTypes.FANOUT)), containerFactory = "multipleConsumersFactory"
     )
     public void receiveMessage(String commandArrStr) {
-        StudyUserCommand[] commands = objectMapper.readValue(commandArrStr, StudyUserCommand[].class);
+        StudyUserCommand[] commands = mapper.readValue(commandArrStr, StudyUserCommand[].class);
         listener.receiveStudyUsers(Arrays.asList(commands));
     }
 
@@ -179,7 +179,7 @@ public class RabbitMQDatasetsService {
     @RabbitHandler
     public String findFirstExaminationDates(Long studyId) {
         try {
-            return objectMapper.writeValueAsString(
+            return mapper.writeValueAsString(
                     new ParticipantsTsvRequestDTO(studyId, examinationRepository.findFirstExaminationDatesByStudyId(studyId)));
         } catch (Exception e) {
             LOG.error("Cannot read the first examination dates of study {}", studyId, e);
@@ -192,7 +192,7 @@ public class RabbitMQDatasetsService {
     public String receiveStudyUpdate(final String studyAsString) {
         try {
 
-            Study updated = objectMapper.readValue(studyAsString, Study.class);
+            Study updated = mapper.readValue(studyAsString, Study.class);
             bidsService.deleteBidsFolder(updated.getId());
             Study current = this.receiveAndUpdateIdNameEntity(studyAsString, Study.class, studyRepository);
             List<String> errors = studyService.validate(updated, current);
@@ -234,7 +234,7 @@ public class RabbitMQDatasetsService {
      */
     @Transactional
     protected void manageSubjectUpdate(final String subjectStr) throws DatabindException {
-        Subject subject = objectMapper.readValue(subjectStr, Subject.class);
+        Subject subject = mapper.readValue(subjectStr, Subject.class);
         subject = subjectRepository.save(subject);
         LOG.info("Subject replicated in MS Datasets with ID: {} and Name: {}",
                 subject.getId(), subject.getName()
@@ -270,7 +270,7 @@ public class RabbitMQDatasetsService {
 
     @Transactional
     protected void manageSubjectBatchUpdate(final String subjectBatchStr) {
-        SubjectBatchDTO batchDTO = objectMapper.readValue(subjectBatchStr, SubjectBatchDTO.class);
+        SubjectBatchDTO batchDTO = mapper.readValue(subjectBatchStr, SubjectBatchDTO.class);
         Set<Long> allStudyIds = new HashSet<>();
         List<Long> allSubjectIds = new ArrayList<>();
         for (Subject subject : batchDTO.getSubjects()) {
@@ -303,7 +303,7 @@ public class RabbitMQDatasetsService {
     @RabbitListener(queues = RabbitMQConfiguration.CENTER_UPDATE_QUEUE, containerFactory = "singleConsumerFactory")
     @RabbitHandler
     public void receiveCenterUpdate(final String centerStr) throws DatabindException {
-        Center center = objectMapper.readValue(centerStr, Center.class);
+        Center center = mapper.readValue(centerStr, Center.class);
         saveCenter(center);
     }
 
@@ -326,7 +326,7 @@ public class RabbitMQDatasetsService {
     private <T extends IdName> T receiveAndUpdateIdNameEntity(final String receivedStr, final Class<T> clazz, final CrudRepository<T, Long> repository) {
         IdName received = new IdName();
         try {
-            received = objectMapper.readValue(receivedStr, IdName.class);
+            received = mapper.readValue(receivedStr, IdName.class);
             T existing = repository.findById(received.getId()).orElse(null);
             if (existing != null) {
                 // update existing entity's name
@@ -382,7 +382,7 @@ public class RabbitMQDatasetsService {
         ShanoirEvent event;
         Long subjectId;
         try {
-            event = objectMapper.readValue(eventAsString, ShanoirEvent.class);
+            event = mapper.readValue(eventAsString, ShanoirEvent.class);
             subjectId = Long.valueOf(event.getObjectId());
         } catch (Exception e) {
             LOG.error("Something went wrong deserializing the event. {}", e.getMessage());
@@ -464,7 +464,7 @@ public class RabbitMQDatasetsService {
     public void deleteStudy(String eventAsString) throws AmqpRejectAndDontRequeueException {
         SecurityContextUtil.initAuthenticationContext("ROLE_ADMIN");
         try {
-            ShanoirEvent event = objectMapper.readValue(eventAsString, ShanoirEvent.class);
+            ShanoirEvent event = mapper.readValue(eventAsString, ShanoirEvent.class);
             // Keep the identity of the user who actually asked for the deletion, so that every
             // event published while cascading this deletion (examinations, dataset acquisitions...)
             // is correctly attributed to them instead of falling back to the generic system user.
@@ -502,7 +502,7 @@ public class RabbitMQDatasetsService {
         StudyStorageVolumeDTO dto = new StudyStorageVolumeDTO(datasetService.getVolumeByFormat(studyId),
                 examinationService.getExtraDataSizeByStudyId(studyId));
         try {
-            return objectMapper.writeValueAsString(dto);
+            return mapper.writeValueAsString(dto);
         } catch (JacksonException e) {
             LOG.error("Error while serializing StudyVolumeStorageDTO.", e);
             throw new AmqpRejectAndDontRequeueException(e);
@@ -523,7 +523,7 @@ public class RabbitMQDatasetsService {
             }
         });
         try {
-            return objectMapper.writeValueAsString(studyStorageVolumes);
+            return mapper.writeValueAsString(studyStorageVolumes);
         } catch (JacksonException e) {
             LOG.error("Error while serializing HashMap<Long, StudyVolumeStorageDTO>.", e);
             throw new AmqpRejectAndDontRequeueException(e);
@@ -555,7 +555,7 @@ public class RabbitMQDatasetsService {
         ShanoirEvent event = null;
 
         try {
-            RelatedDataset dto = objectMapper.readValue(data, RelatedDataset.class);
+            RelatedDataset dto = mapper.readValue(data, RelatedDataset.class);
             Long userId = dto.getUserId();
             KeycloakUtil.UserRole role = dto.getUserRole();
             Long studyId = dto.getStudyId();
@@ -692,7 +692,7 @@ public class RabbitMQDatasetsService {
                             ShanoirEventType.CREATE_EXAMINATIONS_EVENT,
                             null,
                             userId,
-                            objectMapper.writeValueAsString(propagatedExams),
+                            mapper.writeValueAsString(propagatedExams),
                             ShanoirEvent.SUCCESS,
                             propagatedExams.getStudyId()));
         } catch (JacksonException e) {

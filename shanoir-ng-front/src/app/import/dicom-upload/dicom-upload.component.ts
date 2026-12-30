@@ -185,6 +185,14 @@ export class DicomUploadComponent implements OnDestroy {
     }
 
     onSelectStudy() {
+        // the center, equipment and study card belong to the previous study
+        this.center = null;
+        this.centerOptions = [];
+        this.acquisitionEquipment = null;
+        this.acquisitionEquipmentOptions = [];
+        this.studyCard = null;
+        this.studycardOptions = [];
+        if (!this.study) return;
         this.useStudyCard = this.study.studyCardPolicy == "MANDATORY" ? true : false;
         if (this.useStudyCard) {
             this.studyCardService.getAllForStudy(this.study.id).then(studycards => {
@@ -199,7 +207,6 @@ export class DicomUploadComponent implements OnDestroy {
                 this.centerOptions = options;
                 return this.selectDefaultCenter(options);
             });
-            this.getEquipmentOptions(this.center);
         }
     }
 
@@ -246,7 +253,7 @@ export class DicomUploadComponent implements OnDestroy {
     }
 
     onSelectStudyCard() {
-        this.center = this.studyCard.acquisitionEquipment.center;
+        this.center = this.studyCard?.acquisitionEquipment?.center ?? null;
     }
 
     next() {

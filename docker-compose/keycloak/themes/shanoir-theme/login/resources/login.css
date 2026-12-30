@@ -129,3 +129,28 @@
   outline: 2px solid var(--color-b-light);
   outline-offset: 2px;
 }
+
+/* Name of the shanoir instance, below the logo (same look as in the side menu of the app).
+   --instance-name and --instance-color come from common.css (set by nginx from
+   SHANOIR_INSTANCE_NAME and SHANOIR_INSTANCE_COLOR). */
+.logo .instance {
+  margin: -10px 0 20px;
+  font-size: 14px;
+  font-weight: bold;
+  color: white;
+}
+.logo .instance-frame { display: inline-block; padding: 4px 10px; position: relative; z-index: 1; }
+.logo .instance-frame::after,
+.logo .instance-frame::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: -1;
+}
+.logo .instance-frame::after { left: -15px; right: 15px; transform: skewX(45deg); }
+.logo .instance-frame::before { left: 15px; right: -15px; transform: skewX(-45deg); }
+.logo .instance-frame,
+.logo .instance-frame::after,
+.logo .instance-frame::before { background-color: var(--instance-color); border-radius: 2px; }
+.logo .instance-name::after { content: var(--instance-name); }

@@ -14,7 +14,7 @@
     <groupId>org.shanoir-ng</groupId>
     <artifactId>shanoir-ng-study-rights-jackson3</artifactId>
     <name>shanoir-ng-study-rights-jackson3</name>
-    <version>4.0.2</version>
+    <version>4.0.7</version>
     <packaging>jar</packaging>
 
     <description>Study rights management</description>
@@ -31,7 +31,7 @@
         <dependency>
             <groupId>org.shanoir-ng</groupId>
             <artifactId>shanoir-ng-ms-common-jackson3</artifactId>
-            <version>4.0.2</version>
+            <version>4.0.7</version>
         </dependency>
     </dependencies>
 

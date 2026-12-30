@@ -62,7 +62,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @WebMvcTest(controllers = SubjectApiController.class,
         excludeAutoConfiguration = {
-                org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerAutoConfiguration.class
+                org.springframework.boot.security.oauth2.server.resource.autoconfigure.servlet.OAuth2ResourceServerAutoConfiguration.class
         })
 @ContextConfiguration(classes = {SubjectApiController.class, RestTemplate.class})
 @AutoConfigureMockMvc(addFilters = false)
@@ -105,6 +105,7 @@ public class SubjectApiControllerTest {
         Subject subject = new Subject();
         subject.setId(Long.valueOf(123));
         given(subjectServiceMock.create(Mockito.any(Subject.class), Mockito.anyBoolean())).willReturn(subject);
+        given(subjectServiceMock.create(Mockito.any(Subject.class), Mockito.anyBoolean(), Mockito.anyBoolean())).willReturn(subject);
         given(uniqueConstraintManager.validate(Mockito.any(Subject.class))).willReturn(new FieldErrorMap());
     }
 

@@ -19,6 +19,9 @@
 .block .icon, .block .panel, .block-title { width: 180px; padding: 0 10px; vertical-align: middle; }
 .block .icon, .block { height: 200px; }
 .block .panel { text-align: left; }
+/* a table cell grows with its content: a long list would make the row taller than the block,
+   push down the vertically centered icon and title and get them cut. The list scrolls instead. */
+.block .panel { max-height: 200px; overflow-y: auto; box-sizing: border-box; }
 .block, .block table, .block input { font-size: 12px; }
 .block-title { font-size: 20px; font-weight: bold; margin-bottom: 10px; color: var(--very-dark-grey); }
 .block-desc { font-size: 10px; line-height: 1.2; color: var(--greyer); }
@@ -51,7 +54,7 @@
 .notifications .panel tr + tr { border-top: 1px solid var(--grey); }
 
 .studies { --block-color: var(--color-a); }
-.studies th { line-height: 30px; }
+.studies th { line-height: 30px; position: sticky; top: 0; background-color: white; }
 .study-list:hover { color: var(--block-color); }
 
 .import { width: 422px; text-align: left; border: none; border-radius: 0; box-shadow: none; background-color: transparent; }

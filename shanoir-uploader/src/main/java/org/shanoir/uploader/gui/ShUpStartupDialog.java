@@ -31,13 +31,13 @@ import javax.swing.JTextArea;
 import javax.swing.JTextPane;
 import javax.swing.border.EmptyBorder;
 
+import org.shanoir.uploader.ShUpConfig;
+import org.shanoir.uploader.action.init.StartupStateContext;
+import org.shanoir.uploader.service.rest.ServiceConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.shanoir.uploader.ShUpConfig;
-import org.shanoir.uploader.action.init.StartupStateContext;
-import org.shanoir.uploader.service.rest.ServiceConfiguration;
 
 /**
  * This class is the shanoir startup GUI which : - Display the startup info -
@@ -154,6 +154,9 @@ public class ShUpStartupDialog extends JFrame {
         startupTextArea = new JTextArea(10, 120);
         startupTextArea.setMargin(new Insets(5, 5, 5, 5));
         startupTextArea.setEditable(false);
+        // Adjust long messages (e.g. password expired) to the window width
+        startupTextArea.setLineWrap(true);
+        startupTextArea.setWrapStyleWord(true);
         logPanel.add(BorderLayout.CENTER, startupTextArea);
     }
 

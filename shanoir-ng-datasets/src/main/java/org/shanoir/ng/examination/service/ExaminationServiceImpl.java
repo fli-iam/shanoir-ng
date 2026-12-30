@@ -129,15 +129,9 @@ public class ExaminationServiceImpl implements ExaminationService {
 
     @Transactional
     public void deleteById(final Long id, ShanoirEvent event) throws ShanoirException, SolrServerException, IOException, RestServiceException {
-        Optional<Examination> examinationOpt = examinationRepository.findById(id);
-        if (examinationOpt.isEmpty()) {
-            throw new EntityNotFoundException(Examination.class, id);
-        }
-        Examination examination = examinationOpt.get();
+        Examination examination = examinationRepository.findByIdWithCopies(id).orElseThrow(() -> new EntityNotFoundException(Examination.class, id));
 
-        List<Examination> childExam = examinationRepository.findBySourceId(id);
-        if (!CollectionUtils.isEmpty(childExam)) {
-            LOG.error("Can't delete examination with id " + id + " because it has been copied.");
+        if (!CollectionUtils.isEmpty(examination.getCopies())) {
             throw new RestServiceException(
                     new ErrorModel(
                             HttpStatus.UNPROCESSABLE_ENTITY.value(),

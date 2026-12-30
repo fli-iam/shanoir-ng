@@ -48,7 +48,7 @@ along with this program. If not, see https://www.gnu.org/licenses/gpl-3.0.html
                 <li>
                     <label>Link</label>
                     <span class="right-col left-icon">
-                        @if (['downloadStatistics.event', 'copyDataset.event'].includes(task._eventType)) {
+                        @if (['downloadDatasetStatistics.event', 'copyDataset.event'].includes(task._eventType)) {
                             <a (click)="downloadStats($event)" href="#">
                                 <i class="fa-solid fa-download"></i>
                                 {{ task.route }}

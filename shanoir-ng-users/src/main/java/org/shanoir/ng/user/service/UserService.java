@@ -147,6 +147,15 @@ public interface UserService {
     List<User> getExpiredUsers();
 
     /**
+     * Find users whose Keycloak password expires exactly on the given date.
+     *
+     * @param expirationDate the password expiration date.
+     * @return a list of users.
+     */
+    @PreAuthorize("hasRole('ADMIN')")
+    List<User> getUsersWithPasswordExpiringOn(LocalDate expirationDate);
+
+    /**
      * Request a date extension for an user.
      *
      * @param userId the user id.

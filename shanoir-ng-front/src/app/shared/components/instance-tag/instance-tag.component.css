@@ -1,0 +1,8 @@
+:host { display: inline-block; font-size: 14px; font-weight: bold; color: white; }
+.instance-frame { display: inline-block; padding: 4px 10px 0; position: relative; z-index: 1; }
+.instance-frame::after { content: ""; position: absolute; left: -15px; right: 15px; top: 0; bottom: 0;
+    display: inline-block; transform: skewX(45deg); z-index: -1; }
+.instance-frame::before { content: ""; position: absolute; left: 15px; right: -15px; top: 0; bottom: 0;
+    display: inline-block; transform: skewX(-45deg); z-index: -1; }
+.instance-frame, .instance-frame::after, .instance-frame::before { background-color: var(--instance-color); border-radius: 2px; }
+.instance-name::after { content: var(--instance-name); }

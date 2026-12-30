@@ -44,10 +44,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonMappingException;
-
 /**
  * The UploadServiceJob.
  *
@@ -370,7 +366,7 @@ public class UploadServiceJob {
     }
 
     private void setTempDirIdAndStartImport(String tempDirId, ImportJobBase importJob)
-            throws IOException, JsonParseException, JsonMappingException, JsonProcessingException, Exception {
+            throws Exception {
         importJob.setWorkFolder(tempDirId);
         String importJobJson = Util.objectWriter.writeValueAsString(importJob);
         shanoirUploaderServiceClient.startImportJob(tempDirId, importJobJson);

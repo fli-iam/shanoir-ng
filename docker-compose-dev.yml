@@ -81,7 +81,7 @@ services:
   #
   rabbitmq:
     container_name: "${SHANOIR_PREFIX}rabbitmq"
-    image: rabbitmq:3.10.7
+    image: rabbitmq:4.4.1
     volumes:
       - "rabbitmq-data:/var/lib/rabbitmq/mnesia/rabbitmq"
     ports:
@@ -90,9 +90,9 @@ services:
     networks:
       - shanoir_ng_network
   #
-  # Init service: run and stop. Create temporary certificate
+  # Init service: run and stop. Create a temporary certificate
   # related to SHANOIR_URL_HOST for all Shanoir microservices
-  # and set rights on log folder for native images
+  # and set rights on the log folder for native images
   #
   init-cert-and-logs:
     container_name: "${SHANOIR_PREFIX}init-cert-and-logs"
@@ -336,6 +336,7 @@ services:
         condition: service_started
       solr:
         condition: service_started
+        required: false
   #
   # Preclinical microservice
   #
@@ -545,6 +546,26 @@ services:
       - "bids-data:/var/bids-data" # temporary
     depends_on:
       - rabbitmq
+    networks:
+      - shanoir_ng_network
+
+  integration-tests:
+    container_name: "${SHANOIR_PREFIX}integration-tests"
+    build:
+      context: docker-compose
+      target: integration-tests
+    environment:
+      - INTEGRATION_TESTS_PROFILE
+      - INTEGRATION_TESTS_SHANOIR_SERVER_URL
+      - INTEGRATION_TESTS_SHANOIR_ADMIN_USERNAME
+      - INTEGRATION_TESTS_SHANOIR_ADMIN_PASSWORD
+      - INTEGRATION_TESTS_SHANOIR_EXPERT_USERNAME
+      - INTEGRATION_TESTS_SHANOIR_EXPERT_PASSWORD
+      - INTEGRATION_TESTS_SHANOIR_USER_USERNAME
+      - INTEGRATION_TESTS_SHANOIR_USER_PASSWORD
+    depends_on:
+      - nginx
+    profiles: [integration-tests]
     networks:
       - shanoir_ng_network
 

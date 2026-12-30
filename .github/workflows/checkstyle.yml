@@ -51,8 +51,6 @@ jobs:
           ROOT_DIR=$(pwd)
           
           modules=(
-            "org.shanoir-ng:shanoir-ng-ms-common"
-            "org.shanoir-ng:shanoir-ng-study-rights"
             "org.shanoir-ng:shanoir-ng-ms-common-jackson3"
             "org.shanoir-ng:shanoir-ng-study-rights-jackson3"
             "org.shanoir-ng:shanoir-ng-users"
@@ -82,7 +80,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: 'npm'
           cache-dependency-path: ./shanoir-ng-front/package-lock.json
       - name: Install dependencies

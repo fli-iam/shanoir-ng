@@ -16,7 +16,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.2</version>
+        <version>4.0.7</version>
         <relativePath />
     </parent>
 
@@ -30,6 +30,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>25</java.version>
+        <mariadb.version>3.5.11</mariadb.version>
         <dcm4che.version>5.31.1</dcm4che.version>
         <checkstyle.header.file>${project.basedir}/../shanoir-ng-back/java-header</checkstyle.header.file>
         <checkstyle.config.file>${project.basedir}/../shanoir-ng-back/checkstyle.xml</checkstyle.config.file>
@@ -64,17 +65,17 @@
         <dependency>
             <groupId>org.shanoir-ng</groupId>
             <artifactId>shanoir-ng-ms-common-jackson3</artifactId>
-            <version>4.0.2</version>
+            <version>4.0.7</version>
         </dependency>
         <dependency>
             <groupId>org.shanoir-ng</groupId>
             <artifactId>shanoir-ng-study-rights-jackson3</artifactId>
-            <version>4.0.2</version>
+            <version>4.0.7</version>
         </dependency>
         <dependency>
             <groupId>org.shanoir.anonymization</groupId>
             <artifactId>anonymization</artifactId>
-            <version>3.4.0</version>
+            <version>1.0.0</version>
         </dependency>
 
         <dependency>

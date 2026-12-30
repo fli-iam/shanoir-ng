@@ -25,6 +25,10 @@ body {
 	margin-top: 25px;
 }
 
+.welcome-instance {
+	margin: 5px 0 15px;
+}
+
 .shanoir-text {
 	display: block;
 	color: white;

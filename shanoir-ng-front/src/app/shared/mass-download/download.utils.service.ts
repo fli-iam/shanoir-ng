@@ -32,7 +32,6 @@ export class DownloadUtilsService {
         return firstValueFrom(this.http.get(
             url,
             {
-                reportProgress: true,
                 responseType: 'blob',
                 params: params
             }
@@ -46,7 +45,7 @@ export class DownloadUtilsService {
         const obs: Observable<HttpEvent<Blob>> = this.http.get(
             url,
             {
-                reportProgress: true,
+                reportDownloadProgress: true,
                 observe: 'events',
                 responseType: 'blob',
                 params: params
@@ -72,7 +71,7 @@ export class DownloadUtilsService {
             url,
             formData,
             {
-                reportProgress: true,
+                reportDownloadProgress: true,
                 observe: 'events',
                 responseType: 'blob'
             }

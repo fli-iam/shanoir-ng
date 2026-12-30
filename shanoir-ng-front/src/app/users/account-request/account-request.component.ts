@@ -40,6 +40,7 @@ export class AccountRequestComponent implements OnInit {
 
     public form: UntypedFormGroup;
     public dpoMail: string = AppUtils.SHANOIR_DPO_EMAIL;
+    public instanceName: string = AppUtils.SHANOIR_INSTANCE_NAME;
     public requestSent: boolean = false;
     public errorOnRequest: boolean = false;
     infoValid: boolean = false;

@@ -108,6 +108,7 @@ public class ExaminationServiceTest {
         // given(examinationRepository.findByStudy_IdIn(Mockito.anyListOf(Long.class), Mockito.any(Pageable.class)))
         //         .willReturn(Arrays.asList(ModelsUtil.createExamination()));
         given(examinationRepository.findById(EXAMINATION_ID)).willReturn(Optional.of(ModelsUtil.createExamination()));
+        given(examinationRepository.findByIdWithCopies(EXAMINATION_ID)).willReturn(Optional.of(ModelsUtil.createExamination()));
         given(examinationRepository.save(Mockito.any(Examination.class))).willReturn(ModelsUtil.createExamination());
         given(datasetSecurityService.hasRightOnExamination(Mockito.anyLong(), Mockito.anyString())).willReturn(true);
     }

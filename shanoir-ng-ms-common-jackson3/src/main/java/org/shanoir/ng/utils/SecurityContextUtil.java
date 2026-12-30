@@ -83,7 +83,7 @@ public abstract class SecurityContextUtil {
             byte[] decoded = Base64.getUrlDecoder().decode(parts[1]);
             String payload = new String(decoded);
             // Minimal JSON parsing using Jackson which is always on the Spring Boot classpath
-            return new com.fasterxml.jackson.databind.ObjectMapper().readValue(payload, Map.class);
+            return new tools.jackson.databind.ObjectMapper().readValue(payload, Map.class);
         } catch (Exception e) {
             return Map.of();
         }

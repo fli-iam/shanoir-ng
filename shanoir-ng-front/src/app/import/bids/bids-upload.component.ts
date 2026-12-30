@@ -83,15 +83,16 @@ export class BidsUploadComponent {
     }
 
     public onSelectStudy() {
+        this.center = null;
         this.centerOptions = [];
         if (this.study && this.study.id && this.study.studyCenterList) {
             for (const studyCenter of this.study.studyCenterList) {
                 const centerOption = new Option<Center>(studyCenter.center, studyCenter.center.name);
                 this.centerOptions.push(centerOption);
             }
-        }
-        if (this.study.studyCenterList.length == 1) {
-            this.center = this.study.studyCenterList[0].center;
+            if (this.study.studyCenterList.length == 1) {
+                this.center = this.study.studyCenterList[0].center;
+            }
         }
     }
 

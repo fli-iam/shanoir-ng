@@ -75,7 +75,7 @@ export class AsyncTasksComponent extends EntityListComponent<Task> implements Af
             {
                headerName: 'Message', field: 'message', width: '100%', type:'link',
                download: item => this.downloadStats(item),
-               downloadCondition: item => ['downloadStatistics.event', 'copyDataset.event'].includes(item.eventType) && item.progress == 1,
+               downloadCondition: item => ['downloadDatasetStatistics.event', 'copyDataset.event'].includes(item.eventType) && item.progress == 1,
                link: item => item.route
             }, {
                headerName: 'Progress', field: 'progress', width: '110px', type: 'progress',
@@ -96,7 +96,7 @@ export class AsyncTasksComponent extends EntityListComponent<Task> implements Af
 
     downloadStats(item: any) {
         if (item instanceof Task
-                && ["downloadStatistics.event", "copyDataset.event"].includes(item.eventType)
+                && ["downloadDatasetStatistics.event", "copyDataset.event"].includes(item.eventType)
                 && item.progress == 1) {
             this.taskService.downloadStats(item);
         }
